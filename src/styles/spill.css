@@ -974,6 +974,10 @@ tr.foe td:first-child {
   color: var(--blue);
   font-weight: 600;
 }
+/* Samme avstand som et element i .lib hadde, slik at desktop ser ut som før. */
+.tplbox:not(:empty) {
+  padding-top: 8px;
+}
 .newbtn {
   border: 1px dashed var(--ink);
   background: none;
@@ -2793,6 +2797,350 @@ body.dragging * {
     min-height: 44px;
   }
 }
+/* ---------- mobil, del 2: mer kart, mindre rulling, større trykkflater ---------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* Under kamp skal ikke «dra ned for å laste på nytt» avbryte kampen. */
+:root:has(body.live) {
+  overscroll-behavior-y: none;
+}
+/* Ressursene i bunnlinja er gruppert. På desktop ser de ut som før. */
+.resv {
+  display: contents;
+}
+/* Knappen som folder ut fiende og etterretning finnes bare på mobil. */
+.opmore {
+  display: none;
+}
+@media (hover: none) {
+  button {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Synlig respons når man trykker, siden berøringsskjermer ikke har hover. */
+  button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+}
+@media (pointer: coarse) {
+  .foot .keys {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  /* Toppen tar mindre plass. */
+  .top {
+    padding-block: 8px 0;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  .pips {
+    padding-bottom: 4px;
+  }
+  .pip {
+    min-height: 38px;
+  }
+
+  /* Bunnlinja: budsjett stort, fabrikktid og brikker smått under. */
+  body {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  }
+  body.live {
+    padding-bottom: 0;
+  }
+  .res {
+    padding: 6px 0;
+    gap: 10px;
+  }
+  .resv {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    align-content: center;
+    gap: 1px 10px;
+    line-height: 1.15;
+  }
+  .res .resv .chip {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    padding: 0;
+    font-size: 13px;
+    color: var(--mute);
+  }
+  .res .resv .chip:first-child {
+    grid-column: 1 / -1;
+    font:
+      700 19px/1.05 "Barlow Condensed",
+      "Arial Narrow",
+      sans-serif;
+    color: var(--ink);
+  }
+  .res .resv .chip.sec:not(.over) {
+    display: inline;
+  }
+  .res .resv .chip.over {
+    color: var(--red);
+    font-weight: 700;
+  }
+  .res .go {
+    min-height: 42px;
+    padding: 4px 18px;
+  }
+  .tabbtn {
+    min-height: 54px;
+    padding: 6px 0 7px;
+  }
+
+  /* Rekruttskolen: overskrift, fremdrift og knapp på én linje. */
+  .intro {
+    padding: 12px 14px;
+  }
+  .schoolhead {
+    flex-wrap: nowrap;
+    margin-bottom: 8px;
+  }
+  .schoolhead h2 {
+    font-size: 22px;
+    white-space: nowrap;
+  }
+  .schoolhead .muted {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .schoolhead .ghost {
+    flex: none;
+    margin-left: 0;
+  }
+  /* Tekstlenker som «Vis meg» får større trykkflate uten å flytte teksten. */
+  .linkish {
+    padding: 8px 4px;
+    margin: -8px -4px;
+  }
+
+  /* Operasjonskortet: fiende og etterretning er foldet sammen til man trykker. */
+  #opcard {
+    padding: 14px;
+  }
+  .rail h2 {
+    font-size: 30px;
+  }
+  .brief {
+    margin: 6px 0 10px;
+  }
+  .opmore {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 50px;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    text-align: left;
+  }
+  .opmore b {
+    display: block;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  .opmore small {
+    display: block;
+    color: var(--mute);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .opmore i {
+    display: block;
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin-right: 4px;
+    border-right: 2px solid var(--ink);
+    border-bottom: 2px solid var(--ink);
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .opmore[aria-expanded="true"] {
+    margin-bottom: 10px;
+  }
+  .opmore[aria-expanded="true"] i {
+    transform: translateY(2px) rotate(-135deg);
+  }
+  .opmore[aria-expanded="false"] + .opdet {
+    display: none;
+  }
+
+  /* Kompakt topplinje over det stående kartet, så kartet blir større. */
+  .field.portrait .hud {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 6px;
+  }
+  .field.portrait .hp {
+    flex: 0 1 128px;
+    min-width: 0;
+    padding: 3px 7px 4px;
+  }
+  .field.portrait .hp .bar {
+    height: 4px;
+    margin-top: 3px;
+  }
+  .field.portrait .mid {
+    gap: 3px;
+  }
+  .field.portrait .clock {
+    padding: 1px 8px;
+    font-size: 16px;
+  }
+  .field.portrait .clock small {
+    display: inline;
+    margin-left: 4px;
+  }
+  .field.portrait .mom {
+    width: 72px;
+    height: 6px;
+  }
+  .field.portrait .orderbar {
+    top: 44px;
+  }
+  /* Tipsene vises over kartet, slik at kontrollpanelet har fast høyde. */
+  .field.portrait .coach {
+    display: block;
+    top: auto;
+    bottom: 30px;
+    max-width: calc(100% - 20px);
+    width: max-content;
+    padding: 5px 10px;
+    font-size: 12.5px;
+  }
+
+  /* Verkstedet: dronen og delene får plass på skjermen samtidig. */
+  .edhead .dname {
+    flex: 1 1 100%;
+  }
+  .edhead .ghost {
+    flex: 1 1 0;
+  }
+  .stage {
+    width: min(100%, 38vh);
+    width: min(100%, 38svh);
+  }
+  .trtabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .trtabs button {
+    min-height: 40px;
+  }
+  /* 16 px hindrer at iPhone zoomer inn når menyen åpnes. */
+  .cmp select {
+    max-width: 60%;
+    padding: 6px 8px;
+    font-size: 16px;
+  }
+  .stat {
+    grid-template-columns: 82px minmax(0, 1fr) 64px;
+    font-size: 14px;
+  }
+
+  /* Kort tekst på reserveknappen under kamp, med nedtellingen under. */
+  .resbtn .sh small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  /* Fabrikken: større pluss- og minusknapper. */
+  .step button {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  /* Under kamp fyller kartet all høyde som kontrollpanelet ikke bruker. */
+  body.live #v-kamp {
+    height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(100svh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) 6px
+      max(6px, env(safe-area-inset-left, 0px));
+  }
+  body.live #v-kamp > .wrap {
+    height: 100%;
+  }
+  body.live .arena {
+    height: 100%;
+    gap: 6px;
+    padding-bottom: 0;
+  }
+  body.live .field {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 280px;
+  }
+  body.live .ctrls {
+    flex: none;
+    padding: 6px;
+    gap: 6px;
+  }
+  body.live .ctrls .go.alt,
+  body.live .ctrls .ghost,
+  body.live .ctrls .seg button {
+    min-height: 42px;
+  }
+  body.live .cmds button {
+    min-height: 46px;
+  }
+  body.live #cmds > p {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Reserven står ved siden av ordrene, så panelet ikke endrer høyde. */
+  body.live #cmds.hasres {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 92px;
+    gap: 0 6px;
+  }
+  body.live #cmds.hasres .resbtn,
+  body.live #cmds.hasres .resdone {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0 !important;
+  }
+  body.live #cmds.hasres > p:not(.resdone) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  body.live .resbtn {
+    min-height: 46px;
+    padding: 4px;
+    font-size: 14px;
+    line-height: 1.15;
+  }
+  body.live #cmds .resdone {
+    display: grid;
+    place-items: center;
+    padding: 4px;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    text-align: center;
+    white-space: normal;
+    font-size: 13px !important;
+    line-height: 1.15;
+  }
+}
 @media (max-height: 520px) and (orientation: landscape) {
   body.live .top,
   body.live #intro,
@@ -2825,6 +3173,20 @@ body.dragging * {
   }
   body.live .ctrls .duo {
     display: none;
+  }
+  /* Små telefoner (under 700 px brede) bruker ellers mobilens kolonneoppsett,
+     og da ble kartet bare 2 px bredt. Kart til venstre, panel til høyre. */
+  body.live .arena {
+    display: grid;
+  }
+  body.live .field {
+    order: 0;
+    min-height: 0;
+  }
+  body.live .rail {
+    max-height: calc(100vh - 16px);
+    max-height: calc(100svh - 16px);
+    overflow-y: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {

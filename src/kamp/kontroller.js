@@ -10,7 +10,6 @@ import {
   cmdKey,
   cmdLeft,
   cmdNext,
-  COACH,
   mode,
   paused,
   pickMode,
@@ -74,18 +73,20 @@ export function renderCmds() {
     };
   const rq = B.rq[0].length,
     auto = Math.max(0, Math.ceil(B.autoRes - B.t));
-  const hint = MQ.matches && mode === 'run' ? (pickMode ? PICKTXT : COACH) : '',
+  /* På mobil vises valg av mål her, mens tipsene (COACH) ligger over kartet. */
+  const hint = MQ.matches && mode === 'run' && pickMode ? PICKTXT : '',
     key = JSON.stringify([cmdLeft, Math.ceil(cd), act, off, max, rq, rq ? auto : 0, hint]);
   if (key === cmdKey) return;
   setCmdKey(key);
+  el.classList.toggle('hasres', !!RI.hadRes);
   const b = (k, lbl, hk) =>
     `<button data-act="cmd" data-k="${k}" aria-pressed="${!!act[k]}" ${off || ((k !== 'focus' || !pickMode) && (cmdLeft <= 0 || cd > 0)) ? 'disabled' : ''}>${lbl}${TOUCH ? '' : `<small>${hk}</small>`}</button>`;
   el.innerHTML =
     `<div class="cmds">${b('focus', 'Prioriter mål', 'tast F')}${b('regroup', 'Trekk tilbake', 'tast T')}${b('charge', 'Fullt angrep', 'tast A')}</div><p class="muted${hint ? ' tipline' : ''}" style="margin:6px 0 0;font-size:13px">${hint ? esc(hint) : RI.replay ? 'Ordrene spilles av slik du ga dem.' : `Ordrer igjen: ${cmdLeft} av ${max}${cd > 0 && cmdLeft > 0 ? ` · klar om ${Math.ceil(cd)} s` : ''}. Virker også på pause.`}</p>` +
     (RI.hadRes
       ? rq
-        ? `<button class="resbtn" data-act="sendres" ${off ? 'disabled' : ''}>Send reserven: ${rq} droner${TOUCH ? '' : ' · tast R'}<br><small class="muted" style="font-weight:400">Går automatisk om ${auto} s</small></button>`
-        : `<p class="muted" style="margin:6px 0 0;font-size:13px">Reserven er sendt.</p>`
+        ? `<button class="resbtn" data-act="sendres" ${off ? 'disabled' : ''}><span class="lg">Send reserven: ${rq} droner${TOUCH ? '' : ' · tast R'}<br><small class="muted" style="font-weight:400">Går automatisk om ${auto} s</small></span><span class="sh">Reserve (${rq})<small class="muted">går om ${auto} s</small></span></button>`
+        : `<p class="muted resdone" style="margin:6px 0 0;font-size:13px"><span class="lg">Reserven er sendt.</span><span class="sh">Reserve sendt</span></p>`
       : '');
 }
 export function renderEnd() {

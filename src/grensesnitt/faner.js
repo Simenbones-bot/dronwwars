@@ -79,7 +79,7 @@ export function renderNav() {
     run = mode === 'run' || mode === 'ending',
     blk = S.op === ENDLESS && (S.run.over || !!S.run.offer);
   $('res').innerHTML =
-    `<span class="chip ${c.over.c ? 'over' : ''}" title="Budsjett">${fmt(c.t.credits)} / ${fmt(o.budget)} kr</span><span class="chip sec ${c.over.h ? 'over' : ''}" title="Fabrikktid">${c.t.hours} / ${o.hours} t</span><span class="chip sec ${c.over.ch ? 'over' : ''}" title="Avanserte brikker">${c.t.chips} / ${o.chips} brikker</span><button class="go" data-act="start" ${c.ok && !run && !blk ? '' : 'disabled'}>${run ? 'Kamp pågår' : 'Start kamp'}</button>`;
+    `<span class="resv"><span class="chip ${c.over.c ? 'over' : ''}" title="Budsjett">${fmt(c.t.credits)} / ${fmt(o.budget)} kr</span><span class="chip sec ${c.over.h ? 'over' : ''}" title="Fabrikktid">${c.t.hours} / ${o.hours} t</span><span class="chip sec ${c.over.ch ? 'over' : ''}" title="Avanserte brikker">${c.t.chips} / ${o.chips} brikker</span></span><button class="go" data-act="start" ${c.ok && !run && !blk ? '' : 'disabled'}>${run ? 'Kamp pågår' : 'Start kamp'}</button>`;
 }
 
 export function renderWork() {

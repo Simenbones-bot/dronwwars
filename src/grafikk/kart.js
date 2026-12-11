@@ -76,7 +76,10 @@ export function resize() {
   cv.width = nw;
   cv.height = nh;
   if (ROT) {
-    const it = 76,
+    /* Plass over kartet: topplinja (HUD) pluss en rad til ordrelinja under den.
+       Måles, så kartet blir så stort som mulig når topplinja er kompakt. */
+    const hd = f.querySelector('.hud'),
+      it = hd ? Math.ceil(hd.getBoundingClientRect().bottom - r.top) + 24 : 76,
       ib = 26,
       ah = Math.max(60, r.height - it - ib);
     K = Math.min(r.width / H, ah / W);

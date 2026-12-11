@@ -43,7 +43,7 @@ import { renderCtrls, renderEnd, wargame } from '../kamp/kontroller.js';
 import { renderReport } from '../kamp/rapport.js';
 import { shareDaily } from '../kampanje/dagens.js';
 import { AUG } from '../kampanje/fremstot.js';
-import { goOp, opKey, renderOp } from '../kampanje/kampanje.js';
+import { goOp, opKey, opMore, renderOp, setOpMore } from '../kampanje/kampanje.js';
 import { renderIntro, tut } from '../kampanje/skole.js';
 import { fresh, HIST, newRunObj, S, save, setHIST, setS, snap, undo } from '../lagring/lagring.js';
 import { stats } from '../verksted/deler.js';
@@ -236,6 +236,9 @@ document.addEventListener('click', (e) => {
     S.school = false;
     save();
     renderIntro();
+  } else if (a === 'opmore') {
+    setOpMore(!opMore);
+    renderOp();
   } else if (a === 'share') shareDaily();
   else if (a === 'next') goOp(S.op + 1);
   else if (a === 'retry') {
