@@ -11,7 +11,7 @@ import { frameQ, resetQ } from '../grafikk/kvalitet.js';
 import { onFx, P, setP, setShake, shake, stepParts } from '../grafikk/partikler.js';
 import { draw } from '../grafikk/slagmark.js';
 import { newRep, renderAll, renderNav, setNewRep, setTab, syncBody } from '../grensesnitt/faner.js';
-import { $, clone, esc, mmss, MQ, RM, TOUCH } from '../grensesnitt/hjelpere.js';
+import { $, buzz, clone, esc, mmss, MQ, RM, TOUCH } from '../grensesnitt/hjelpere.js';
 import { audioInit, sfx } from '../grensesnitt/lyd.js';
 import { toast } from '../grensesnitt/varsler.js';
 import { newParts, partName } from '../verksted/deler.js';
@@ -294,6 +294,7 @@ function pop(txt, cls) {
 function hurtFlash() {
   const f = $('field');
   f.classList.add('hurt');
+  buzz(40, S.sound);
   clearTimeout(hurtTO);
   hurtTO = setTimeout(() => f.classList.remove('hurt'), 60);
 }
@@ -536,6 +537,7 @@ function done() {
     if (win) {
       sfx('fan', 500, 1);
       confetti(starsFor(r) === 3 ? 80 : 45);
+      buzz([60, 80, 60], S.sound);
     } else if (r.winner === 1) sfx('lose', 500, 1);
   }
   $('coach').hidden = true;
