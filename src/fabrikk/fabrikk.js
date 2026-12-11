@@ -57,6 +57,13 @@ export function limits() {
     chips: c,
   };
 }
+/** Advarsel når ingen droner i ordre kan skade fiendens base, ellers ''. */
+export function noHarm(F) {
+  if (!F.designs.length) return '';
+  return F.designs.some((d) => ['kami', 'mg', 'bomb'].includes(d.m.weapon))
+    ? ''
+    : 'Ingen av dronene i ordre kan skade fiendens base. Jammere, speidere og avskjærere trenger følge av kamikaze, maskinkanon eller bombefly. Uten dem kan du høyst få én stjerne.';
+}
 /** Tekst om et design i ordre bruker deler som ikke er låst opp, ellers ''. */
 function lockCheck(F) {
   const lv = partLvl();
@@ -144,6 +151,8 @@ export function renderFabSide() {
     h += `<p class="muted" style="margin:-8px 0 8px;font-size:13px">80 kr er brukt på etterretning.</p>`;
   h += `<p class="muted">${c.t.drones} droner i ordre. ${c.over.ch ? 'Brikker er flaskehalsen: radar, autonomi, jammere og noen forsvar krever dem.' : c.over.h ? 'Fabrikken rekker ikke å bygge alt. Enklere design går raskere.' : c.over.c ? 'Over budsjett.' : 'Ubrukte ressurser går tapt.'}</p>`;
   if (c.lk) h += `<p class="warn">${esc(c.lk)}</p>`;
+  const nh = noHarm(fleet());
+  if (nh) h += `<p class="warn">${esc(nh)}</p>`;
   if (S.op === DAILY) {
     const x = dgen();
     h += `<div class="rulebox"><b>Dagens regel: ${esc(x.rn)}</b><span>${c.rv ? esc(c.rv) : esc(x.rd)}</span></div>`;
