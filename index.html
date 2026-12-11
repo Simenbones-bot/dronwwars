@@ -71,7 +71,12 @@
 <!-- RAPPORT -->
 <section class="view band" id="v-rapport" hidden><div class="wrap" style="padding-bottom:40px"><div class="card" id="reportCard"></div></div></section>
 
-<footer class="band foot"><div class="wrap"><span>Betaversjon. Alle verdier er spillmekanikk, ikke ekte tekniske data. Snarveier i kamp: mellomrom for pause, 1, 2 og 4 for fart, F, T og A for ordrer, R for reserven.</span><button class="linkbtn" data-act="reset" id="resetBtn">Start kampanjen på nytt</button></div></footer>
+<footer class="band foot"><div class="wrap"><span>Betaversjon. Alle verdier er spillmekanikk, ikke ekte tekniske data. Snarveier i kamp: mellomrom for pause, 1, 2 og 4 for fart, F, T og A for ordrer, R for reserven.</span><button class="linkbtn" data-act="reset" id="resetBtn">Start kampanjen på nytt</button>
+ <details class="savebox"><summary>Ta vare på fremgangen</summary>
+  <p>Fremgangen lagres på denne enheten. Lag en kode og ta vare på den, for eksempel i et notat, før du sletter appen eller bytter telefon. Lim den inn her for å hente fremgangen tilbake.</p>
+  <textarea id="saveCode" rows="3" spellcheck="false" autocomplete="off" aria-label="Kode for fremgangen"></textarea>
+  <div class="saveacts"><button class="ghost sm" data-act="saveExport">Lag kode</button><button class="ghost sm" data-act="saveImport">Hent fremgang fra kode</button></div>
+ </details></div></footer>
 <span id="probe" aria-hidden="true"></span>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 

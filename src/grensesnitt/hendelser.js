@@ -45,7 +45,20 @@ import { shareDaily } from '../kampanje/dagens.js';
 import { AUG } from '../kampanje/fremstot.js';
 import { goOp, opKey, renderOp } from '../kampanje/kampanje.js';
 import { renderIntro, tut } from '../kampanje/skole.js';
-import { fresh, HIST, newRunObj, S, save, setHIST, setS, snap, undo } from '../lagring/lagring.js';
+import {
+  fresh,
+  HIST,
+  migrate,
+  newRunObj,
+  readCode,
+  S,
+  save,
+  saveCode,
+  setHIST,
+  setS,
+  snap,
+  undo,
+} from '../lagring/lagring.js';
 import { blankM, complete, stats } from '../verksted/deler.js';
 import { benchFleets, renderBench, runBench, setTR, TR } from '../verksted/testbane.js';
 import {
@@ -360,6 +373,43 @@ document.addEventListener('click', (e) => {
     } else {
       t.dataset.sure = '1';
       t.textContent = 'Sikker? Klikk igjen for å tilbakestille';
+    }
+  } else if (a === 'saveExport') {
+    const ta = $('saveCode');
+    ta.value = saveCode();
+    ta.select();
+    const ok = () => toast('Koden er kopiert', 'Lim den inn i et notat og ta vare på den.'),
+      bad = () => toast('Koden er laget', 'Merk teksten i feltet og kopier den selv.');
+    try {
+      navigator.clipboard.writeText(ta.value).then(ok, bad);
+    } catch (e) {
+      bad();
+    }
+  } else if (a === 'saveImport') {
+    const o = readCode($('saveCode').value);
+    if (!o) {
+      toast('Ugyldig kode', 'Lim inn hele koden. Den begynner med DF1.');
+      delete t.dataset.sure;
+      t.textContent = 'Hent fremgang fra kode';
+    } else if (t.dataset.sure) {
+      const snd = S.sound;
+      setS(o);
+      migrate();
+      S.sound = snd;
+      setHIST([]);
+      setTR(null);
+      toRest();
+      save();
+      renderAll();
+      renderReport();
+      setTab('kamp');
+      $('saveCode').value = '';
+      t.textContent = 'Hent fremgang fra kode';
+      delete t.dataset.sure;
+      toast('Fremgangen er hentet', 'Alt fra koden er lagt inn.');
+    } else {
+      t.dataset.sure = '1';
+      t.textContent = 'Sikker? Dette erstatter fremgangen her. Trykk igjen';
     }
   } else if (a === 'reset') {
     if (t.dataset.sure) {

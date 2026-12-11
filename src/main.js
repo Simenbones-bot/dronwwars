@@ -28,6 +28,10 @@ function start() {
     if (valid(v)) setS(v);
   } catch (e) {}
   if (!S) setS(fresh());
+  // Be nettleseren om å ikke rydde bort lagringen når det blir lite plass.
+  try {
+    navigator.storage.persist().catch(() => {});
+  } catch (e) {}
   migrate();
   enemy();
   setTimeout(() => {

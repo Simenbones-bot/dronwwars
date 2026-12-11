@@ -89,6 +89,28 @@ export function save() {
     localStorage.setItem(KEY, JSON.stringify(S));
   } catch (e) {}
 }
+/* Fremgangen som en kode spilleren kan ta vare på og lime inn igjen, for
+   eksempel før appen avinstalleres eller på en ny telefon. Koden er S som
+   JSON, kodet med base64 og merket med «DF1.» foran. */
+const CODE = 'DF1.';
+export function saveCode() {
+  const b = new TextEncoder().encode(JSON.stringify(S));
+  let t = '';
+  for (let i = 0; i < b.length; i += 0x8000) t += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return CODE + btoa(t);
+}
+/** Leser en kode fra saveCode(). Gir null hvis koden ikke er gyldig. */
+export function readCode(code) {
+  try {
+    const c = String(code || '').replace(/\s+/g, '');
+    if (!c.startsWith(CODE)) return null;
+    const t = atob(c.slice(CODE.length));
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(t, (x) => x.charCodeAt(0))));
+    return valid(o) ? o : null;
+  } catch (e) {
+    return null;
+  }
+}
 export function valid(s) {
   return s && Array.isArray(s.designs) && s.designs.length && s.defs && typeof s.op === 'number';
 }

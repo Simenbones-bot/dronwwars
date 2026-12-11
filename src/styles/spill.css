@@ -1791,6 +1791,33 @@ body.dragging * {
   border-top: 1px solid var(--line);
   padding-top: 14px;
 }
+.savebox {
+  flex-basis: 100%;
+}
+.savebox summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: var(--ink);
+}
+.savebox p {
+  margin: 0 0 8px;
+}
+.savebox textarea {
+  width: 100%;
+  font: 12px/1.4 ui-monospace, monospace;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  resize: vertical;
+}
+.saveacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 #probe {
   position: absolute;
   width: 0;
