@@ -125,7 +125,10 @@ export function renderReport() {
       : r.how === 'skade'
         ? 'Avgjort på skade mot basene.'
         : r.how === 'tap'
-          ? 'Ingen base falt. Avgjort på verdien hver side tapte.'
+          ? 'Ingen base falt. Avgjort på verdien hver side tapte.' +
+            (r.winner === 0 && r.base[1] >= 1
+              ? ' Fiendens base ble ikke skadet, så seieren gir høyst én stjerne.'
+              : '')
           : 'Ingen side fikk et klart overtak.';
   const ml = r.lostValue[0],
     fl = r.lostValue[1],
@@ -157,7 +160,7 @@ export function renderReport() {
       (RI.replay ? ' · reprise' : '') +
       (B.wx !== 'klar' ? ' · ' + WX[B.wx].n.toLowerCase() : '');
   let h = `<div class="verdict"><div><p class="opno">${esc(title)}</p><h2 class="${t[1]}">${t[0]}</h2>
-  ${(camp || (RI.mode === 'daily' && !RI.practice)) && r.winner === 0 ? `<div class="stars" aria-label="${stars} av 3 stjerner">${'<i>★</i>'.repeat(stars)}${'★'.repeat(3 - stars)}</div><p class="muted" style="margin:4px 0 0">Én stjerne for seier, to hvis basen din har minst halvparten igjen, tre hvis fienden i tillegg tapte minst 1,5 ganger så mye som deg.</p>` : ''}
+  ${(camp || (RI.mode === 'daily' && !RI.practice)) && r.winner === 0 ? `<div class="stars" aria-label="${stars} av 3 stjerner">${'<i>★</i>'.repeat(stars)}${'★'.repeat(3 - stars)}</div><p class="muted" style="margin:4px 0 0">Én stjerne for seier, to hvis basen din har minst halvparten igjen, tre hvis fienden i tillegg tapte minst 1,5 ganger så mye som deg. Fiendens base må være skadet for å få mer enn én.</p>` : ''}
   <p style="margin:8px 0 0">${how}</p>
   <div class="figs"><div class="fig"><div class="num">${mmss(r.t)}</div><span>Kampens lengde</span></div>
   <div class="fig"><div class="num">${fmt(ml)} kr</div><span>Dine tap</span></div><div class="fig"><div class="num">${fmt(fl)} kr</div><span>Fiendens tap</span></div>
