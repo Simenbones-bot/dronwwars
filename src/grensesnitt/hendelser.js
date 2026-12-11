@@ -46,7 +46,7 @@ import { AUG } from '../kampanje/fremstot.js';
 import { goOp, opKey, renderOp } from '../kampanje/kampanje.js';
 import { renderIntro, tut } from '../kampanje/skole.js';
 import { fresh, HIST, newRunObj, S, save, setHIST, setS, snap, undo } from '../lagring/lagring.js';
-import { stats } from '../verksted/deler.js';
+import { blankM, complete, stats } from '../verksted/deler.js';
 import { benchFleets, renderBench, runBench, setTR, TR } from '../verksted/testbane.js';
 import {
   addOn,
@@ -94,6 +94,19 @@ document.addEventListener('click', (e) => {
     renderLib();
     renderEditor();
     renderBench();
+  } else if (a === 'newblank') {
+    if (S.designs.length >= MAXD) return;
+    snap();
+    S.designs.push({
+      name: freshName(),
+      m: blankM(),
+      order: 'attack',
+      count: 0,
+    });
+    S.sel = S.designs.length - 1;
+    setShowTpl(false);
+    setTRAYCAT('motor');
+    changed();
   } else if (a === 'newtpl') {
     setShowTpl(!showTpl);
     renderLib();
@@ -153,6 +166,7 @@ document.addEventListener('click', (e) => {
     tut('order');
     snap();
     const d = S.designs[i];
+    if (!complete(d.m)) return;
     d.count = Math.max(0, Math.min(60, d.count + +t.dataset.v));
     changed();
   } else if (a === 'max') {
@@ -160,6 +174,7 @@ document.addEventListener('click', (e) => {
     snap();
     const d = S.designs[i],
       o = limits();
+    if (!complete(d.m)) return;
     d.count = 0;
     const c = check().t;
     d.count = Math.min(
@@ -190,10 +205,11 @@ document.addEventListener('click', (e) => {
     save();
     renderBench();
   } else if (a === 'trun') {
+    if (!complete(S.designs[S.sel].m)) return;
     tut('test');
     runBench();
   } else if (a === 'twatch') {
-    if (mode === 'run' || mode === 'ending') return;
+    if (mode === 'run' || mode === 'ending' || !complete(S.designs[S.sel].m)) return;
     const f = benchFleets();
     launchBattle(
       clone(f.A),

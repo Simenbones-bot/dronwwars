@@ -6,6 +6,7 @@
 
 import { renderWork } from '../grensesnitt/faner.js';
 import { DAILY } from '../kampanje/kampanje.js';
+import { blankM } from '../verksted/deler.js';
 import { setTR, TR } from '../verksted/testbane.js';
 
 export const KEY = 'dronefabrikken.v1';
@@ -14,32 +15,13 @@ export function fresh() {
     op: 0,
     unlocked: 1,
     sel: 0,
+    // Nye spillere får ingen ferdige droner: de starter med ett tomt skrog.
     designs: [
       {
-        name: 'Hveps',
-        m: {
-          frame: 'lite',
-          motor: 'eco',
-          sensor: 'cam',
-          link: 'radio',
-          armor: 'none',
-          weapon: 'kami',
-        },
+        name: 'Min første drone',
+        m: blankM(),
         order: 'attack',
-        count: 9,
-      },
-      {
-        name: 'Falk',
-        m: {
-          frame: 'mid',
-          motor: 'std',
-          sensor: 'th',
-          link: 'radio',
-          armor: 'light',
-          weapon: 'mg',
-        },
-        order: 'hunt',
-        count: 4,
+        count: 0,
       },
     ],
     defs: {

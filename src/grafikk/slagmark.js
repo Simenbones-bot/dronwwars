@@ -23,7 +23,7 @@ import {
   tx,
 } from './kart.js';
 import { drawParts, puff, shake } from './partikler.js';
-import { bodyPath, geo } from './tegninger.js';
+import { bodyDim, bodyPath, geo } from './tegninger.js';
 import { RM } from '../grensesnitt/hjelpere.js';
 import { hover } from '../grensesnitt/verktoytips.js';
 import { B, mode, paused, vt } from '../kamp/kamp.js';
@@ -36,9 +36,10 @@ export function droneShape(c, m, col, t, jam, ammo, wreck) {
   const G = geo(m),
     arm = G.arm,
     rr = G.rr,
-    br = G.br;
+    br = G.br,
+    { hw, hl } = bodyDim(m, br);
   c.lineCap = 'round';
-  c.strokeStyle = C.ink;
+  c.strokeStyle = C.carbon;
   c.lineWidth = G.aw;
   c.beginPath();
   for (const a of G.arms) {
@@ -69,14 +70,17 @@ export function droneShape(c, m, col, t, jam, ammo, wreck) {
       c.stroke();
     }
     c.globalAlpha = 1;
-    c.fillStyle = C.ink;
+    c.fillStyle = C.metal;
+    c.strokeStyle = C.ink;
+    c.lineWidth = 0.2;
     c.beginPath();
-    c.arc(x, y, 0.5, 0, 6.29);
+    c.arc(x, y, Math.max(0.5, rr * 0.3), 0, 6.29);
     c.fill();
+    c.stroke();
   });
   if (m.weapon === 'intc' && ammo > 0) {
     for (let k = 0; k < ammo; k++) {
-      const sx = (k % 2 ? 1 : -1) * (br + 1.1 + Math.floor(k / 2) * 1.2);
+      const sx = (k % 2 ? 1 : -1) * (hw + 1.1 + Math.floor(k / 2) * 1.2);
       c.fillStyle = C.ink;
       c.fillRect(sx - 0.45, -1.9, 0.9, 3.8);
       c.fillStyle = C.warm;
@@ -85,7 +89,7 @@ export function droneShape(c, m, col, t, jam, ammo, wreck) {
   }
   if (m.weapon === 'bomb' && ammo > 0) {
     for (let k = 0; k < Math.min(4, ammo); k++) {
-      const sx = (k % 2 ? 1 : -1) * (br + 1.6 + Math.floor(k / 2) * 1.7);
+      const sx = (k % 2 ? 1 : -1) * (hw + 1.6 + Math.floor(k / 2) * 1.7);
       c.fillStyle = C.ink;
       c.beginPath();
       c.ellipse(sx, 0.2, 0.8, 1.75, 0, 0, 6.29);
@@ -100,37 +104,46 @@ export function droneShape(c, m, col, t, jam, ammo, wreck) {
     bodyPath(c, m, br + (m.armor === 'heavy' ? 1.1 : 0.6));
     c.fill();
   }
-  c.fillStyle = jam ? C.mute : col;
-  c.beginPath();
-  bodyPath(c, m, br);
-  c.fill();
-  c.fillStyle = 'rgba(255,255,255,.35)';
-  c.beginPath();
-  c.arc(-br * 0.35, -br * 0.35, br * 0.42, 0, 6.29);
-  c.fill();
   if (m.weapon === 'kami') {
+    // Stridshode festet under skroget, med spissen frem
+    c.fillStyle = C.olive;
+    c.fillRect(-0.45, -hl - 0.8, 0.9, hl);
     c.fillStyle = C.warm;
     c.strokeStyle = C.ink;
-    c.lineWidth = 0.35;
+    c.lineWidth = 0.25;
     c.beginPath();
-    c.moveTo(-br * 0.6, -br + 0.3);
-    c.lineTo(0, -br - 2.9);
-    c.lineTo(br * 0.6, -br + 0.3);
+    c.moveTo(-0.5, -hl - 0.7);
+    c.quadraticCurveTo(-0.45, -hl - 2.6, 0, -hl - 2.9);
+    c.quadraticCurveTo(0.45, -hl - 2.6, 0.5, -hl - 0.7);
     c.closePath();
     c.fill();
     c.stroke();
   }
   if (m.weapon === 'mg') {
     c.fillStyle = C.ink;
-    c.fillRect(-0.85, -br - 3.1, 0.6, 3.3);
-    c.fillRect(0.25, -br - 3.1, 0.6, 3.3);
+    c.fillRect(-0.22, -hl - 3.1, 0.44, 3.3);
+    c.fillRect(-0.38, -hl - 3.3, 0.76, 0.5);
   }
+  // Skroget: karbonplate med toppdeksel i lagfargen
+  c.fillStyle = C.carbon;
+  c.beginPath();
+  bodyPath(c, m, br);
+  c.fill();
+  c.fillStyle = jam ? C.mute : col;
+  c.beginPath();
+  bodyPath(c, m, br * 0.82);
+  c.fill();
+  // Hovedbatteriet midt på
+  c.fillStyle = C.lipo;
+  c.fillRect(-hw * 0.42, -hl * 0.34, hw * 0.84, hl * 0.86);
+  c.fillStyle = 'rgba(255,255,255,.3)';
+  c.fillRect(-hw * 0.42, -hl * 0.34, hw * 0.84, hl * 0.16);
   if (m.weapon === 'jam') {
     c.strokeStyle = C.ink;
     c.lineWidth = 0.4;
     for (let i = 0; i < 3; i++) {
       c.beginPath();
-      c.arc(0, -br + 0.5, 1 + i * 0.9, -2.4, -0.74);
+      c.arc(0, -hl + 0.5, 1 + i * 0.9, -2.4, -0.74);
       c.stroke();
     }
   }
@@ -139,14 +152,16 @@ export function droneShape(c, m, col, t, jam, ammo, wreck) {
     c.strokeStyle = C.ink;
     c.lineWidth = 0.45;
     c.beginPath();
-    c.arc(0, -br - 1.2, 1.2, 0, 6.29);
+    c.arc(0, -hl - 1.2, 1.2, 0, 6.29);
     c.fill();
     c.stroke();
   }
+  c.fillStyle = C.ink;
+  c.fillRect(-0.6, -hl * 0.72 - 0.5, 1.2, 1);
   if (m.sensor === 'th') {
     c.fillStyle = C.warm;
     c.beginPath();
-    c.arc(0, -br * 0.35, 0.75, 0, 6.29);
+    c.arc(0, -hl * 0.72, 0.5, 0, 6.29);
     c.fill();
   }
   if (m.sensor === 'radar') {
@@ -160,12 +175,12 @@ export function droneShape(c, m, col, t, jam, ammo, wreck) {
   }
   if (m.link === 'auto') {
     c.fillStyle = C.panel;
-    c.fillRect(-0.7, br * 0.15, 1.4, 1.4);
+    c.fillRect(-0.7, hl * 0.55, 1.4, 1.1);
   }
   if (!wreck && (t * 1.1 + arm) % 1 < 0.07) {
     c.fillStyle = '#fff';
     c.beginPath();
-    c.arc(0, br * 0.7, 0.6, 0, 6.29);
+    c.arc(0, hl * 0.8, 0.6, 0, 6.29);
     c.fill();
   }
 }
@@ -281,6 +296,229 @@ function wxOver(wx, t) {
     }
   }
 }
+/* Basen sett ovenfra: grusplass med HESCO-voll og port mot veien,
+   kommandobygg med flatt tak (taket malt i lagfargen), buet hangar,
+   to oppskytningsplasser, containere og kjøretøy. Tegnes i basens egne
+   koordinater, med fienden i retning dir. */
+function box(x, y, w, h, fill, line) {
+  ctx.fillStyle = fill;
+  ctx.fillRect(x, y, w, h);
+  if (line) {
+    ctx.strokeStyle = line;
+    ctx.strokeRect(x, y, w, h);
+  }
+}
+function drawBase(dir, col, t) {
+  const L = 1 / K,
+    ink = C.ink;
+  // Grusplass
+  ctx.fillStyle = rgba('concrete', 0.92);
+  ctx.fillRect(-40, -48, 80, 96);
+  ctx.fillStyle = rgba('ink', 0.05);
+  for (let i = 0; i < 26; i++) {
+    const x = ((i * 37) % 76) - 38,
+      y = ((i * 53) % 90) - 45;
+    ctx.fillRect(x, y, 1.4, 1.4);
+  }
+  // Kjørespor fra porten inn til hangaren
+  ctx.strokeStyle = rgba('ink', 0.12);
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(dir * 42, 0);
+  ctx.quadraticCurveTo(dir * 4, 2, -dir * 6, 16);
+  ctx.stroke();
+  // HESCO-voll rundt hele basen, med åpning mot veien
+  ctx.lineWidth = 0.5 * L;
+  const cell = (x, y) => {
+    ctx.fillStyle = C.sand;
+    ctx.fillRect(x - 2, y - 2, 4, 4);
+    ctx.strokeStyle = rgba('ink', 0.45);
+    ctx.strokeRect(x - 2, y - 2, 4, 4);
+  };
+  for (let x = -38; x <= 38; x += 4.2) {
+    cell(x, -46);
+    cell(x, 46);
+  }
+  for (let y = -41.8; y <= 42; y += 4.2) {
+    cell(-dir * 38, y);
+    if (Math.abs(y) > 8) cell(dir * 38, y);
+  }
+  // Kommandobygget
+  const hx = -dir * 12,
+    hy = -14;
+  box(hx - 13 + 2.5, hy - 12 + 2.5, 26, 24, C.shadow);
+  ctx.lineWidth = 1.4 * L;
+  box(hx - 13, hy - 12, 26, 24, C.roof, ink);
+  ctx.fillStyle = col;
+  ctx.fillRect(hx - 10, hy - 9, 20, 18);
+  ctx.fillStyle = 'rgba(255,255,255,.22)';
+  ctx.fillRect(hx - 10, hy - 9, 20, 5);
+  ctx.lineWidth = 0.6 * L;
+  box(hx + dir * 3 - 2.5, hy + 3, 5, 4, C.metal, ink);
+  box(hx + dir * 3 - 2.5, hy - 6, 5, 4, C.metal, ink);
+  // Radar på taket
+  ctx.save();
+  ctx.translate(hx - dir * 6, hy - 4);
+  ctx.fillStyle = C.metal;
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.4, 0, 6.29);
+  ctx.fill();
+  ctx.rotate(t * 1.6);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.6 * L;
+  ctx.beginPath();
+  ctx.moveTo(-5.5, 0);
+  ctx.lineTo(5.5, 0);
+  ctx.stroke();
+  ctx.restore();
+  // Hangar med buet tak (ribber på tvers)
+  const gx = -dir * 12,
+    gy = 22;
+  box(gx - 13 + 2.5, gy - 10 + 2.5, 26, 20, C.shadow);
+  const gr = ctx.createLinearGradient(0, gy - 10, 0, gy + 10);
+  gr.addColorStop(0, rgba('ink', 0.35));
+  gr.addColorStop(0.45, C.roof);
+  gr.addColorStop(1, rgba('ink', 0.4));
+  ctx.fillStyle = C.roof;
+  ctx.fillRect(gx - 13, gy - 10, 26, 20);
+  ctx.fillStyle = gr;
+  ctx.globalAlpha = 0.55;
+  ctx.fillRect(gx - 13, gy - 10, 26, 20);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = rgba('ink', 0.35);
+  ctx.lineWidth = 0.5 * L;
+  ctx.beginPath();
+  for (let x = gx - 10; x < gx + 13; x += 3.2) {
+    ctx.moveTo(x, gy - 10);
+    ctx.lineTo(x, gy + 10);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.2 * L;
+  ctx.strokeRect(gx - 13, gy - 10, 26, 20);
+  // Hangarport mot plassen
+  ctx.fillStyle = C.carbon;
+  ctx.fillRect(gx + dir * 13 - (dir > 0 ? 0 : 1.6), gy - 7, 1.6, 14);
+  // Oppskytningsplasser med H
+  [-1, 1].forEach((k) => {
+    const px = dir * 24,
+      py = k * 26;
+    ctx.fillStyle = rgba('roof', 0.9);
+    ctx.beginPath();
+    ctx.arc(px, py, 8.5, 0, 6.29);
+    ctx.fill();
+    ctx.strokeStyle = rgba('ink', 0.55);
+    ctx.lineWidth = 0.8 * L;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.75)';
+    ctx.lineWidth = 1.3 * L;
+    ctx.beginPath();
+    ctx.arc(px, py, 6.6, 0, 6.29);
+    ctx.moveTo(px - 2.4, py - 3.2);
+    ctx.lineTo(px - 2.4, py + 3.2);
+    ctx.moveTo(px + 2.4, py - 3.2);
+    ctx.lineTo(px + 2.4, py + 3.2);
+    ctx.moveTo(px - 2.4, py);
+    ctx.lineTo(px + 2.4, py);
+    ctx.stroke();
+  });
+  // Containere og kjøretøy
+  ctx.lineWidth = 0.6 * L;
+  box(-dir * 33 - 2.5, 33, 5, 10, C.olive, ink);
+  box(-dir * 26.5 - 2.5, 33, 5, 10, C.metal, ink);
+  [-1, 1].forEach((k) => {
+    const vx = dir * 8 + k * 4,
+      vy = 38;
+    box(vx - 2, vy - 4, 4, 8.5, C.olive, ink);
+    box(vx - 2, vy - 4, 4, 2.6, C.carbon);
+  });
+}
+/* Bakkeforsvar: sandsekkvoll rundt, og selve våpenet eller masta i midten. */
+function drawDef(u, dir, col) {
+  const L = 1 / K,
+    ink = C.ink;
+  ctx.fillStyle = rgba('concrete', 0.9);
+  ctx.beginPath();
+  ctx.arc(0, 0, 12, 0, 6.29);
+  ctx.fill();
+  ctx.strokeStyle = C.sand;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 11, 0, 6.29);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('ink', 0.45);
+  ctx.lineWidth = 0.5 * L;
+  ctx.setLineDash([2.2, 1.2]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 12.5, 0, 6.29);
+  ctx.arc(0, 0, 9.5, 0, 6.29);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineWidth = 1 * L;
+  if (u.type === 'ew') {
+    // Liten container med utstyr, og en bardunert mast med antenner
+    ctx.strokeStyle = rgba('ink', 0.5);
+    ctx.lineWidth = 0.5 * L;
+    ctx.beginPath();
+    [0, 2.09, 4.19].forEach((a) => {
+      ctx.moveTo(2, -2);
+      ctx.lineTo(2 + Math.cos(a) * 8.5, -2 + Math.sin(a) * 8.5);
+    });
+    ctx.stroke();
+    ctx.lineWidth = 1 * L;
+    box(-7, 1, 8, 5.5, col, ink);
+    ctx.fillStyle = C.carbon;
+    ctx.beginPath();
+    ctx.arc(2, -2, 2.2, 0, 6.29);
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.1 * L;
+    ctx.beginPath();
+    ctx.moveTo(-2.5, -2);
+    ctx.lineTo(6.5, -2);
+    ctx.moveTo(2, -6.5);
+    ctx.lineTo(2, 2.5);
+    ctx.stroke();
+  } else {
+    ctx.rotate(aimOf(u, dir) + Math.PI / 2);
+    if (u.type === 'point') {
+      // Tvillingkanon på dreiekrans
+      ctx.fillStyle = ink;
+      ctx.fillRect(-2.4, -15, 1.6, 11);
+      ctx.fillRect(0.8, -15, 1.6, 11);
+      ctx.fillRect(-2.8, -15.5, 2.4, 1.6);
+      ctx.fillRect(0.4, -15.5, 2.4, 1.6);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = ink;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, 6.29);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = C.carbon;
+      ctx.fillRect(-3.5, -1.5, 7, 4);
+      ctx.fillStyle = 'rgba(255,255,255,.25)';
+      ctx.beginPath();
+      ctx.arc(-1.8, -2.2, 2, 0, 6.29);
+      ctx.fill();
+    } else {
+      // Rakettkjøretøy: førerhus foran og utskytningskasse med fire rør
+      box(-5, -9, 10, 18, C.olive, ink);
+      box(-4.4, -9, 8.8, 4, C.carbon);
+      box(-4.6, -3.5, 9.2, 11, col, ink);
+      ctx.fillStyle = ink;
+      [
+        [-2.2, -1],
+        [2.2, -1],
+        [-2.2, 4.4],
+        [2.2, 4.4],
+      ].forEach(([x, y]) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.7, 0, 6.29);
+        ctx.fill();
+      });
+    }
+  }
+}
 function aimOf(u, dir) {
   return u.ax !== undefined ? Math.atan2(u.ay - u.y, u.ax - u.x) : dir > 0 ? 0 : Math.PI;
 }
@@ -290,53 +528,7 @@ function drawGround(u, col, t, hp) {
   ctx.translate(u.x, u.y);
   ctx.lineWidth = 1.1 / K;
   if (u.kind === 'base') {
-    ctx.fillStyle = rgba('panel2', 0.85);
-    ctx.strokeStyle = C.ink;
-    ctx.beginPath();
-    ctx.rect(-38, -46, 76, 92);
-    ctx.fill();
-    ctx.setLineDash([3, 2]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    [-1, 1].forEach((k) => {
-      ctx.strokeStyle = rgba('ink', 0.5);
-      ctx.beginPath();
-      ctx.arc(dir * 26, k * 26, 8, 0, 6.29);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(dir * 26 - 4, k * 26);
-      ctx.lineTo(dir * 26 + 4, k * 26);
-      ctx.moveTo(dir * 26, k * 26 - 4);
-      ctx.lineTo(dir * 26, k * 26 + 4);
-      ctx.stroke();
-    });
-    ctx.fillStyle = C.shadow;
-    ctx.fillRect(-14, -16, 32, 36);
-    ctx.fillStyle = C.panel;
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = 1.6 / K;
-    ctx.beginPath();
-    ctx.rect(-17, -19, 32, 36);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = col;
-    ctx.fillRect(-12, -14, 22, 26);
-    ctx.fillStyle = 'rgba(255,255,255,.3)';
-    ctx.fillRect(-12, -14, 22, 6);
-    ctx.save();
-    ctx.translate(-dir * 4, -22);
-    ctx.rotate(t * 1.6);
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = 1.4 / K;
-    ctx.beginPath();
-    ctx.moveTo(-6, 0);
-    ctx.lineTo(6, 0);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, 1.8, 0, 6.29);
-    ctx.fillStyle = C.ink;
-    ctx.fill();
-    ctx.restore();
+    drawBase(dir, col, t);
     if (hp && mode === 'run' && !paused) {
       const f = Math.max(0, u.hp / u.maxhp);
       if (f < 0.7 && Math.random() < 0.35)
@@ -354,57 +546,7 @@ function drawGround(u, col, t, hp) {
         ctx.fill();
       }
     }
-  } else {
-    ctx.fillStyle = rgba('panel2', 0.9);
-    ctx.strokeStyle = C.ink;
-    ctx.setLineDash([2.5, 1.5]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 12, 0, 6.29);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (u.type === 'ew') {
-      ctx.fillStyle = col;
-      ctx.fillRect(-5, -5, 10, 10);
-      ctx.strokeStyle = C.ink;
-      ctx.strokeRect(-5, -5, 10, 10);
-      ctx.fillStyle = C.ink;
-      ctx.beginPath();
-      ctx.arc(0, 0, 2, 0, 6.29);
-      ctx.fill();
-    } else {
-      ctx.rotate(aimOf(u, dir) + Math.PI / 2);
-      if (u.type === 'point') {
-        ctx.fillStyle = C.ink;
-        ctx.fillRect(-2.4, -14, 1.8, 10);
-        ctx.fillRect(0.6, -14, 1.8, 10);
-        ctx.fillStyle = col;
-        ctx.strokeStyle = C.ink;
-        ctx.beginPath();
-        ctx.arc(0, 0, 6.5, 0, 6.29);
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = col;
-        ctx.strokeStyle = C.ink;
-        ctx.beginPath();
-        ctx.rect(-7, -8, 14, 15);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = C.ink;
-        [
-          [-3.2, -4],
-          [3.2, -4],
-          [-3.2, 2.5],
-          [3.2, 2.5],
-        ].forEach(([x, y]) => {
-          ctx.beginPath();
-          ctx.arc(x, y, 1.9, 0, 6.29);
-          ctx.fill();
-        });
-      }
-    }
-  }
+  } else drawDef(u, dir, col);
   ctx.restore();
   if (hp && u.hp < u.maxhp) {
     const y = u.y + (u.kind === 'base' ? 52 : 17),

@@ -34,6 +34,14 @@
   --star: light-dark(#e0951c, #f3b23f);
   --good: light-dark(#23803a, #6cc27f);
   --fog: light-dark(rgba(214, 217, 202, 0.9), rgba(18, 22, 18, 0.88));
+  /* Materialer for droner og bygninger */
+  --carbon: light-dark(#30353a, #4b5258);
+  --metal: light-dark(#9aa0a4, #8d959b);
+  --lipo: light-dark(#4a5868, #5d6d80);
+  --olive: light-dark(#6e7350, #7f8660);
+  --sand: light-dark(#cbbb8e, #6f6650);
+  --concrete: light-dark(#c8cabf, #3c413b);
+  --roof: light-dark(#9fa49a, #586058);
 }
 * {
   box-sizing: border-box;
@@ -981,6 +989,11 @@ tr.foe td:first-child {
   padding: 12px;
   font-weight: 600;
   min-height: 48px;
+}
+.newwrap {
+  display: grid;
+  gap: 6px;
+  align-content: start;
 }
 .tpls {
   display: grid;
