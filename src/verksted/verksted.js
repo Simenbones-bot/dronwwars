@@ -199,6 +199,7 @@ export let FLY = false;
 export function setFLY(v) {
   return (FLY = v);
 }
+let PARTSCAT = '';
 let LASTCHG = null;
 let PENDFX = null;
 const TCATS = [...CATS, ['add', 'Tillegg']];
@@ -404,9 +405,12 @@ export function renderLib() {
     h += `<button class="newbtn" data-act="newtpl" aria-expanded="${showTpl}">+ Ny design</button>`;
   else
     h += `<p class="muted" style="margin:0">Du har ${MAXD} design, som er maks. Slett et for å lage nytt.</p>`;
-  if (showTpl)
-    h += `<div><p class="muted" style="margin:6px 0 0">Velg et utgangspunkt:</p><div class="tpls">${TPL.map((t, i) => `<button class="tpl" data-act="tpl" data-i="${i}">${droneSVG(t[2], 'var(--blue)')}<b>${t[0]}</b><small>${t[1]}</small></button>`).join('')}</div></div>`;
   $('lib').innerHTML = h;
+  /* Malene ligger utenfor lista, så de får full bredde også når lista
+     rulles sidelengs på mobil. */
+  $('tplbox').innerHTML = showTpl
+    ? `<div><p class="muted" style="margin:6px 0 0">Velg et utgangspunkt:</p><div class="tpls">${TPL.map((t, i) => `<button class="tpl" data-act="tpl" data-i="${i}">${droneSVG(t[2], 'var(--blue)')}<b>${t[0]}</b><small>${t[1]}</small></button>`).join('')}</div></div>`
+    : '';
 }
 export function renderEditor() {
   if (S.sel >= S.designs.length) S.sel = 0;
@@ -503,7 +507,17 @@ export function renderEditor() {
   else
     h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">${d.m.weapon === 'bomb' ? 'Bombetokt: flyr mot nærmeste luftvern, deretter basen, og drar hjem når bombene er sluppet.' : 'Støtte: følger egne droner og holder seg unna fiendens kanoner.'}</p></div>`;
   h += `</div></div></div>`;
-  $('editor').innerHTML = h;
+  /* Editoren tegnes på nytt ved hvert trykk. Behold hvor langt sidelengs
+     delelista og kategoriene er rullet, ellers hopper de til start på mobil. */
+  const ed = $('editor'),
+    oldParts = ed.querySelector('.parts'),
+    oldTabs = ed.querySelector('.trtabs'),
+    px = oldParts && PARTSCAT === tc ? oldParts.scrollLeft : 0,
+    tbx = oldTabs ? oldTabs.scrollLeft : 0;
+  PARTSCAT = tc;
+  ed.innerHTML = h;
+  if (px) ed.querySelector('.parts').scrollLeft = px;
+  if (tbx) ed.querySelector('.trtabs').scrollLeft = tbx;
   if (PENDFX && performance.now() - PENDFX.t < 900) {
     const P = PENDFX;
     PENDFX = null;

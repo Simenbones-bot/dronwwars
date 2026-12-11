@@ -329,6 +329,11 @@ export function renderPips() {
     }
   }
 }
+/* Om fiende og etterretning er foldet ut i operasjonskortet (bare på mobil). */
+export let opMore = false;
+export function setOpMore(v) {
+  return (opMore = v);
+}
 export function renderOp() {
   const o = op(),
     e = enemy(),
@@ -374,6 +379,12 @@ export function renderOp() {
   }
   const cm = commander(),
     kd = KIND[cm.ai.kind];
+  /* Fiende, vær og etterretning. På mobil kan dette foldes sammen (opMore),
+     slik at kartet kommer høyere opp. Fri kamp vises alltid helt, fordi
+     valgene der ligger i samme del. */
+  const fold = S.op !== FREE;
+  if (fold)
+    h += `<button class="opmore" data-act="opmore" aria-expanded="${opMore}"><span><b>Fiende og etterretning</b><small>${esc(cm.n)} · ${esc(W2.n)}</small></span><i aria-hidden="true"></i></button><div class="opdet">`;
   h += `<div class="cmdr">${badge(cm.r, 1)}<div><b>${esc(cm.n)}</b> <span class="k">${kd[0]}</span><q>${esc(cm.q[0])}</q><p>${kd[1]} Har ${cm.ai.n} ${cm.ai.n === 1 ? 'ordre' : 'ordrer'}${cm.ai.res ? ' og holder igjen en reserve' : ''}.</p></div></div>`;
   if (S.op === FREE)
     h += `<div class="pick"><span class="muted">Motstander</span><div class="opts">${FOES.map((n, i) => `<button class="opt" data-act="ffoe" data-i="${i}" aria-pressed="${S.free.foe === i}"><b>${esc(n)}</b></button>`).join('')}</div>
@@ -389,6 +400,7 @@ export function renderOp() {
   h += `<div class="wxrow">${WXI[wx]}<div><b>${W2.n}</b>${esc(W2.d)}</div></div><ul class="intel">${intel}</ul>`;
   if (!kn)
     h += `<button class="ghost sm" data-act="intel" style="margin-top:10px;width:100%" ${mode === 'run' || mode === 'ending' ? 'disabled' : ''}>Kjøp etterretning · koster 80 kr av budsjettet</button>`;
+  if (fold) h += `</div>`;
   $('opcard').innerHTML = h;
 }
 export function goOp(i) {
