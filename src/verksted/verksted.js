@@ -4,7 +4,14 @@
  */
 
 import { synOf } from '../forskning/kombinasjoner.js';
-import { droneSVG, hardpts, partIcon, slotPos, svgToPx } from '../grafikk/tegninger.js';
+import {
+  addSpots,
+  droneSVG,
+  nextAddPos,
+  partIcon,
+  slotPos,
+  svgToPx,
+} from '../grafikk/tegninger.js';
 import { changed } from '../grensesnitt/hendelser.js';
 import { $, esc, fmt, RM, TOUCH } from '../grensesnitt/hjelpere.js';
 import { audioInit, sfx } from '../grensesnitt/lyd.js';
@@ -14,7 +21,18 @@ import { WX } from '../kamp/vaer.js';
 import { curWx } from '../kampanje/kampanje.js';
 import { tut } from '../kampanje/skole.js';
 import { HIST, S, snap } from '../lagring/lagring.js';
-import { ADD, addsOf, canOrder, CATS, defOrder, MOD, ORDERS, SLOTS, stats } from './deler.js';
+import {
+  ADD,
+  addsOf,
+  canOrder,
+  CATS,
+  defOrder,
+  missing,
+  MOD,
+  ORDERS,
+  SLOTS,
+  stats,
+} from './deler.js';
 
 export const MAXD = 10;
 const NAMES = [
@@ -192,6 +210,7 @@ function partDelta(m, c, k, st) {
   );
 }
 export let TRAYCAT = 'frame';
+let trayInit = false;
 export function setTRAYCAT(v) {
   return (TRAYCAT = v);
 }
@@ -219,8 +238,14 @@ export function equip(c, k) {
   tut('design');
   snap();
   chgMark();
+  const was = d.m[c];
   d.m[c] = k;
   if (c === 'weapon') d.order = defOrder(k);
+  // På et tomt skrog går delevelgeren videre til neste del som mangler.
+  if (!MOD[c][was]) {
+    const mi = missing(d.m);
+    if (mi.length) TRAYCAT = mi[0];
+  }
   if (c === 'frame') {
     const a = addsOf(d.m),
       had = Array.isArray(d.m.add) ? d.m.add.length : 0;
@@ -295,7 +320,7 @@ function burst(pos) {
   stg.appendChild(e);
   setTimeout(() => e.remove(), 700);
 }
-export function showTarget(cat) {
+export function showTarget(cat, k) {
   const d = S.designs[S.sel],
     sv = document.querySelector('#stdr svg'),
     stg = $('stage'),
@@ -305,13 +330,11 @@ export function showTarget(cat) {
   let pos = null,
     label;
   if (cat === 'add') {
-    const a = addsOf(d.m),
-      hp = hardpts(d.m);
-    if (a.length >= hp.length) label = 'Alle festepunkter er i bruk';
-    else {
-      pos = hp[a.length];
-      label = 'Slipp på festepunkt ' + (a.length + 1);
-    }
+    const a = addsOf(d.m);
+    pos = nextAddPos(d.m, k);
+    if (a.length >= SLOTS[d.m.frame]) label = 'Alle festepunkter er i bruk';
+    else if (!pos) label = 'Høyst to av hver';
+    else label = 'Slipp for å montere ' + (ADD[k] ? ADD[k].n.toLowerCase() : 'tillegget');
   } else {
     pos = slotPos(d.m, cat);
     label = 'Slipp for å bytte ' + (CATS.find((x) => x[0] === cat) || ['', ''])[1].toLowerCase();
@@ -332,8 +355,11 @@ export function hideTarget() {
   if (tr) tr.hidden = true;
   if (lb) lb.hidden = true;
 }
+const CATN = Object.fromEntries(CATS);
 export const role = (m) => {
-  const a = addsOf(m).length;
+  const a = addsOf(m).length,
+    mi = missing(m);
+  if (mi.length) return 'Uferdig · mangler ' + mi.map((c) => CATN[c].toLowerCase()).join(', ');
   return (
     MOD.weapon[m.weapon].n +
     ' · ' +
@@ -345,7 +371,12 @@ function hints(d, st) {
   const m = d.m,
     L = [],
     wx = curWx(),
-    w = WX[wx];
+    w = WX[wx],
+    mi = missing(m);
+  if (mi.length)
+    return [
+      `Dronen er ikke ferdig. Monter ${mi.map((c) => CATN[c].toLowerCase()).join(', ')} før du kan bestille den i fabrikken.`,
+    ];
   if (wx !== 'klar') {
     const fs = fstats(m, wx);
     if (w.sens && fs.rng !== st.rng)
@@ -401,7 +432,7 @@ export function renderLib() {
     })
     .join('');
   if (S.designs.length < MAXD)
-    h += `<button class="newbtn" data-act="newtpl" aria-expanded="${showTpl}">+ Ny design</button>`;
+    h += `<div class="newwrap"><button class="newbtn" data-act="newblank">+ Ny drone fra tomt skrog</button><button class="ghost sm" data-act="newtpl" aria-expanded="${showTpl}">Eller start fra en mal</button></div>`;
   else
     h += `<p class="muted" style="margin:0">Du har ${MAXD} design, som er maks. Slett et for å lage nytt.</p>`;
   if (showTpl)
@@ -432,6 +463,12 @@ export function renderEditor() {
     const good = inv ? dv < 0 : dv > 0;
     return `<em class="chg ${good ? 'up' : 'dn'}">${dv > 0 ? '+' : '−'}${pct ? Math.round(Math.abs(dv) * 100) : Math.abs(Math.round(dv * 10) / 10)}</em>`;
   };
+  // Første gang verkstedet vises med et uferdig design, åpnes delen som mangler.
+  if (!trayInit) {
+    trayInit = true;
+    const mi = missing(d.m);
+    if (mi.length) TRAYCAT = mi[0];
+  }
   if (TRAYCAT !== 'add' && !MOD[TRAYCAT]) TRAYCAT = 'frame';
   const tc = TRAYCAT;
   let h = `<div class="edhead"><input id="dname" class="dname" maxlength="16" aria-label="Navn på design" value="${esc(d.name)}">
@@ -485,7 +522,7 @@ export function renderEditor() {
       })
       .join('');
   }
-  h += `</div><p class="trdesc">${tc === 'add' ? `Festepunkter: ${ads.length} av ${nsl} i bruk. Samme del kan monteres høyst to ganger. ${ads.length ? 'Trykk på en montert del på dronen for å ta den av.' : ''}` : esc(MOD[tc][d.m[tc]].d)}</p><p class="trhelp">${TOUCH ? 'Dra en del opp på dronen, eller trykk på den.' : 'Dra en del over på dronen, eller klikk på den.'} Trykk på dronen for å velge del.</p></div>`;
+  h += `</div><p class="trdesc">${tc === 'add' ? `Festepunkter: ${ads.length} av ${nsl} i bruk. Hver tilleggsdel har sin egen plass på dronen, og samme del kan monteres høyst to ganger. ${ads.length ? 'Trykk på en montert del på dronen for å ta den av.' : ''}` : MOD[tc][d.m[tc]] ? esc(MOD[tc][d.m[tc]].d) : 'Ingenting montert ennå. Velg en del.'}</p><p class="trhelp">${TOUCH ? 'Dra en del opp på dronen, eller trykk på den.' : 'Dra en del over på dronen, eller klikk på den.'} Trykk på dronen for å velge del.</p></div>`;
   h +=
     `<div class="info">` +
     synOf(d.m)
@@ -498,7 +535,9 @@ export function renderEditor() {
     h += `<label class="cmp">Sammenlign med <select id="cmp"><option value="-1">ingen</option>${S.designs.map((x, i) => (i === S.sel ? '' : `<option value="${i}" ${i === S.cmp ? 'selected' : ''}>${esc(x.name)}</option>`)).join('')}</select></label>`;
   const H2 = hints(d, st);
   h += `<ul class="hints">${H2.length ? H2.map((x) => `<li>${esc(x)}</li>`).join('') : '<li class="ok">Ingen åpenbare svakheter. Prøv den i testbanen under.</li>'}</ul>`;
-  if (canOrder(d.m.weapon))
+  if (!d.m.weapon)
+    h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">Velg last først. Ordren avhenger av hva dronen bærer.</p></div>`;
+  else if (canOrder(d.m.weapon))
     h += `<div class="mod"><h3>Ordre</h3><div class="opts">${['attack', 'hunt', 'guard'].map((k) => `<button class="opt" data-act="order" data-k="${k}" aria-pressed="${d.order === k}"><b>${ORDERS[k][0]}</b></button>`).join('')}</div><p>${ORDERS[d.order][1]}</p></div>`;
   else
     h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">${d.m.weapon === 'bomb' ? 'Bombetokt: flyr mot nærmeste luftvern, deretter basen, og drar hjem når bombene er sluppet.' : 'Støtte: følger egne droner og holder seg unna fiendens kanoner.'}</p></div>`;
@@ -507,7 +546,7 @@ export function renderEditor() {
   if (PENDFX && performance.now() - PENDFX.t < 900) {
     const P = PENDFX;
     PENDFX = null;
-    const pos = P.c === 'add' ? hardpts(d.m)[P.i] || [0, 0] : slotPos(d.m, P.c);
+    const pos = P.c === 'add' ? addSpots(d.m)[P.i] || [0, 0] : slotPos(d.m, P.c);
     requestAnimationFrame(() => burst(pos));
   }
 }

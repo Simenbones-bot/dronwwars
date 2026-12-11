@@ -18,47 +18,119 @@ export function geo(m) {
     aw: heavy ? 1.5 : m.frame === 'mid' ? 1.15 : 0.85,
   };
 }
+/* Halv bredde og halv lengde på skroget. Lette og middels skrog er avlange
+   plater (slik de fleste FPV-droner er bygd), tungt skrog er en sekskant. */
+export function bodyDim(m, r) {
+  if (m.frame === 'lite') return { hw: r * 0.72, hl: r * 1.05 };
+  if (m.frame === 'mid') return { hw: r * 0.86, hl: r * 1.05 };
+  return { hw: r * 0.866, hl: r };
+}
+function rrect(c, x, y, w, h, q) {
+  c.moveTo(x + q, y);
+  c.arcTo(x + w, y, x + w, y + h, q);
+  c.arcTo(x + w, y + h, x, y + h, q);
+  c.arcTo(x, y + h, x, y, q);
+  c.arcTo(x, y, x + w, y, q);
+  c.closePath();
+}
 export function bodyPath(c, m, r) {
-  if (m.frame === 'lite') {
-    c.arc(0, 0, r, 0, 6.2832);
-  } else if (m.frame === 'mid') {
-    c.rect(-r, -r, 2 * r, 2 * r);
-  } else {
+  if (m.frame === 'heavy') {
     for (let i = 0; i < 6; i++) {
       const a = (Math.PI / 3) * i + Math.PI / 6;
       i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
     }
     c.closePath();
+  } else {
+    const { hw, hl } = bodyDim(m, r);
+    rrect(c, -hw, -hl, 2 * hw, 2 * hl, r * (m.frame === 'lite' ? 0.36 : 0.22));
   }
 }
-function bodySVG(m, r, fill) {
-  if (m.frame === 'lite') return `<circle r="${r}" fill="${fill}"/>`;
-  if (m.frame === 'mid')
-    return `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.22}" fill="${fill}"/>`;
-  let p = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (Math.PI / 3) * i + Math.PI / 6;
-    p.push((Math.cos(a) * r).toFixed(2) + ',' + (Math.sin(a) * r).toFixed(2));
+function bodySVG(m, r, fill, extra) {
+  const x = extra || '';
+  if (m.frame === 'heavy') {
+    let p = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i + Math.PI / 6;
+      p.push((Math.cos(a) * r).toFixed(2) + ',' + (Math.sin(a) * r).toFixed(2));
+    }
+    return `<polygon points="${p.join(' ')}" fill="${fill}"${x}/>`;
   }
-  return `<polygon points="${p.join(' ')}" fill="${fill}"/>`;
+  const { hw, hl } = bodyDim(m, r);
+  return `<rect x="${(-hw).toFixed(2)}" y="${(-hl).toFixed(2)}" width="${(2 * hw).toFixed(2)}" height="${(2 * hl).toFixed(2)}" rx="${(r * (m.frame === 'lite' ? 0.36 : 0.22)).toFixed(2)}" fill="${fill}"${x}/>`;
 }
-export function hardpts(m) {
+/* Mål i SVG-koordinater (verkstedet tegner i 112 × 112 med dronen i midten). */
+function dims(m) {
   const G = geo(m),
-    br = G.br * 7.2,
-    n = SLOTS[m.frame] || 0;
-  const P = G.heavy
-    ? [150, 30, 210, 330].map((a) => {
-        const r = (a * Math.PI) / 180,
-          R = br + 16;
-        return [Math.cos(r) * R, Math.sin(r) * R, Math.cos(r) * br * 0.85, Math.sin(r) * br * 0.85];
-      })
-    : [
-        [-1, 11],
-        [1, 11],
-        [-1, -9],
-        [1, -9],
-      ].map(([q, y]) => [q * (br + 21), y, q * br * 0.9, y]);
-  return P.slice(0, n);
+    // Tunge droner skaleres ned så de får plass i tegningen.
+    k = Math.min(7.2, 50 / (G.arm + 2.5 * MOD.frame[m.frame].sz * (G.heavy ? 0.82 : 1))),
+    br = G.br * k;
+  return { G, br, arm: G.arm * k, rr: G.rr * k, ...bodyDim(m, br) };
+}
+/* Armene sortert: fremre par og bakre par, hver som [venstre, høyre]. */
+function armPairs(G) {
+  const by = (f) => G.arms.filter((a) => f(Math.sin(a))).sort((a, b) => Math.cos(a) - Math.cos(b));
+  return { front: by((v) => v < -0.3), rear: by((v) => v > 0.3) };
+}
+/* Batteripakkene ligger side om side midt på skroget. Den første er
+   hovedbatteriet, resten er ekstra batterier. */
+function packs(m, nb) {
+  const { hw, hl } = dims(m),
+    n = 1 + nb,
+    W = hw * 1.3,
+    pw = W / n;
+  return Array.from({ length: n }, (_, i) => ({
+    x: -W / 2 + pw * i + 0.35,
+    w: pw - 0.7,
+    y: -hl * 0.36,
+    h: hl * 0.92,
+  }));
+}
+/* Hver tilleggsdel har sin egen, naturlige plass:
+   batteri ved siden av hovedbatteriet, panserplater langs sidene, zoomoptikk
+   ved siden av kameraet, stabilisator rundt kameraet og våpenfestet,
+   antistøyantenner på de bakre armene og ekstra rotorpar som koaksiale
+   propeller på fremre og bakre armpar. j er 0 for første og 1 for andre. */
+function addXY(m, k, j, nb) {
+  const D = dims(m),
+    s = j ? 1 : -1,
+    P = armPairs(D.G);
+  if (k === 'bat') {
+    const p = packs(m, nb)[j + 1];
+    return [p.x + p.w / 2, p.y + p.h / 2];
+  }
+  if (k === 'plate') return [s * (D.hw + 2.4), 0];
+  if (k === 'opt') return [s * D.hw * 0.62, -D.hl * 0.72];
+  if (k === 'gim') return j ? [0, -D.hl - 1] : [0, -D.hl * 0.72];
+  if (k === 'ecm') {
+    const a = P.rear[j] || P.rear[0];
+    return [Math.cos(a) * D.arm * 0.55, Math.sin(a) * D.arm * 0.55];
+  }
+  if (k === 'rot') {
+    const a = (j ? P.rear : P.front)[1],
+      R = D.arm + D.rr * 0.55;
+    return [Math.cos(a) * R, Math.sin(a) * R];
+  }
+  return [0, 0];
+}
+const nOf = (a, k) => a.filter((x) => x === k).length;
+/* Plassen til hver montert tilleggsdel, i samme rekkefølge som addsOf(m). */
+export function addSpots(m) {
+  const ads = addsOf(m),
+    nb = nOf(ads, 'bat'),
+    cnt = {};
+  return ads.map((k) => {
+    const j = (cnt[k] = (cnt[k] || 0) + 1) - 1;
+    return [...addXY(m, k, j, nb), k, j];
+  });
+}
+/* Hvor en ny tilleggsdel av typen k ville havnet, eller null om den ikke får plass. */
+export function nextAddPos(m, k) {
+  const ads = addsOf(m);
+  if (ads.length >= (SLOTS[m.frame] || 0)) return null;
+  if (!ADD[k]) return [0, 0];
+  const j = nOf(ads, k);
+  if (j >= 2) return null;
+  return addXY(m, k, j, nOf(ads, 'bat') + (k === 'bat' ? 1 : 0));
 }
 function addIcon(k, x, y, sc, col) {
   const I = 'var(--ink)';
@@ -155,26 +227,19 @@ export function partIcon(c, k) {
   return `<svg viewBox="-12 -12 24 24" aria-hidden="true">${g}</svg>`;
 }
 export function slotPos(m, c) {
-  const G = geo(m),
-    br = G.br * 7.2,
-    arm = G.arm * 7.2;
-  if (c === 'add') {
-    const hp = hardpts(m),
-      n = addsOf(m).length,
-      q = hp[Math.min(n, hp.length - 1)];
-    return q ? [q[0], q[1]] : [0, 0];
-  }
+  const D = dims(m);
+  if (c === 'add') return [0, 0];
   if (c === 'motor') {
-    const a = G.arms[0];
-    return [Math.cos(a) * arm, Math.sin(a) * arm];
+    const a = D.G.arms[0];
+    return [Math.cos(a) * D.arm, Math.sin(a) * D.arm];
   }
   return (
     {
       frame: [0, 0],
-      sensor: [0, -br * 0.35],
-      link: [0, br * 0.6],
-      armor: [br * 0.95, -br * 0.95],
-      weapon: [0, -br - 10],
+      sensor: [0, -D.hl * 0.72],
+      link: [0, D.hl * 0.8],
+      armor: [D.hw + 3, -D.hl * 0.6],
+      weapon: [0, -D.hl - 10],
     }[c] || [0, 0]
   );
 }
@@ -182,90 +247,216 @@ export function svgToPx(svg, x, y) {
   const r = svg.getBoundingClientRect();
   return [r.left + ((x + 56) / 112) * r.width, r.top + ((y + 56) / 112) * r.height];
 }
+const f1 = (v) => v.toFixed(1);
+/* To propellblader som en sti i absolutte koordinater (CSS-rotasjonen trenger
+   at gruppen ikke har egen transform). */
+function blades(x, y, L, w, a0) {
+  let d = '';
+  for (const a of [a0, a0 + Math.PI]) {
+    const ux = Math.cos(a),
+      uy = Math.sin(a),
+      px = -uy,
+      py = ux,
+      P = (t, q) => f1(x + ux * L * t + px * w * q) + ' ' + f1(y + uy * L * t + py * w * q);
+    d += `M${P(0.12, 0.35)} Q${P(0.45, 1.15)} ${P(1, 0.25)} L${P(0.98, -0.3)} Q${P(0.5, -0.6)} ${P(0.12, -0.35)}Z`;
+  }
+  return d;
+}
+const DASH = 'fill="none" stroke="var(--mute)" stroke-width="1.2" stroke-dasharray="2.5 2"';
 export function droneSVG(m, col, anim, edit) {
-  const G = geo(m),
-    k = 7.2,
-    arm = G.arm * k,
-    rr = G.rr * k,
-    br = G.br * k;
+  const D = dims(m),
+    G = D.G,
+    { arm, rr, br, hw, hl } = D,
+    I = 'var(--ink)',
+    ads = addsOf(m),
+    spots = addSpots(m),
+    P = armPairs(G),
+    nb = nOf(ads, 'bat'),
+    coax = new Set();
+  spots.forEach(([, , k, j]) => {
+    if (k === 'rot') (j ? P.rear : P.front).forEach((a) => coax.add(a));
+  });
   let g = '';
-  g += `<g transform="translate(5 7)">${G.arms.map((a) => `<circle cx="${Math.cos(a) * arm}" cy="${Math.sin(a) * arm}" r="${rr * 0.9}" fill="var(--shadow)"/>`).join('')}${bodySVG(m, br * 1.25, 'var(--shadow)')}</g>`;
+  // Skygge
+  g += `<g transform="translate(5 7)">${G.arms.map((a) => `<circle cx="${f1(Math.cos(a) * arm)}" cy="${f1(Math.sin(a) * arm)}" r="${f1(rr * 0.9)}" fill="var(--shadow)"/>`).join('')}${bodySVG(m, br * 1.2, 'var(--shadow)')}</g>`;
   if (m.link === 'fiber')
-    g += `<path d="M0 ${br} C 10 ${br + 16}, -10 ${br + 26}, 6 50" fill="none" stroke="var(--mute)" stroke-width="1.4" stroke-dasharray="3 2"/>`;
+    g += `<path d="M0 ${f1(hl * 0.8)} C 10 ${f1(hl + 16)}, -10 ${f1(hl + 26)}, 6 56" fill="none" stroke="var(--mute)" stroke-width="1.3" stroke-dasharray="3 2"/>`;
+  // Våpen som henger under skroget og stikker frem
+  if (m.weapon === 'kami')
+    g += `<rect x="-2.9" y="${f1(-hl - 5)}" width="5.8" height="${f1(hl * 0.9 + 5)}" rx="1.2" fill="var(--olive)" stroke="${I}" stroke-width="1"/><path d="M-2.9 ${f1(-hl - 5)} C -2.9 ${f1(-hl - 12)}, -1 ${f1(-hl - 16)}, 0 ${f1(-hl - 17)} C 1 ${f1(-hl - 16)}, 2.9 ${f1(-hl - 12)}, 2.9 ${f1(-hl - 5)}Z" fill="var(--warm)" stroke="${I}" stroke-width="1.1"/><circle cy="${f1(-hl - 17)}" r="1.1" fill="${I}"/>`;
+  if (m.weapon === 'mg')
+    g += `<rect x="-1" y="${f1(-hl - 18)}" width="2" height="${f1(hl * 0.6 + 18)}" fill="${I}"/><rect x="-1.9" y="${f1(-hl - 20)}" width="3.8" height="3" rx=".6" fill="${I}"/><rect x="-3" y="${f1(-hl - 3)}" width="6" height="${f1(hl * 0.8)}" rx="1" fill="var(--carbon)" stroke="${I}" stroke-width=".9"/><rect x="${f1(hw * 0.35)}" y="${f1(-hl * 0.55)}" width="${f1(hw * 0.75)}" height="${f1(hl * 0.6)}" rx="1" fill="var(--olive)" stroke="${I}" stroke-width=".9"/>`;
+  // Tunge droner har en arm rett ut til siden, så skinnene sitter litt lenger frem.
+  const ry = G.heavy ? -18 : 0;
+  if (m.weapon === 'intc')
+    [-1, 1].forEach((sd) => {
+      const x = sd * (hw + 8);
+      g += `<g transform="translate(0 ${ry})">`;
+      g += `<line x1="${f1(sd * hw * 0.6)}" y1="0" x2="${f1(x)}" y2="0" stroke="${I}" stroke-width="2"/><path d="M${f1(x - 4)} 13 l1.6 -4 h4.8 l1.6 4z" fill="${I}"/><rect x="${f1(x - 2.5)}" y="-11" width="5" height="22" rx="2.2" fill="var(--panel2)" stroke="${I}" stroke-width="1.1"/><path d="M${f1(x - 2.5)} -9 C ${f1(x - 2.5)} -13, ${f1(x - 1)} -15, ${f1(x)} -15.5 C ${f1(x + 1)} -15, ${f1(x + 2.5)} -13, ${f1(x + 2.5)} -9z" fill="var(--warm)" stroke="${I}" stroke-width="1"/></g>`;
+    });
+  if (m.weapon === 'bomb')
+    [-1, 1].forEach((sd) => {
+      const x = sd * (hw + 9);
+      g += `<g transform="translate(0 ${ry})">`;
+      g += `<line x1="${f1(sd * hw * 0.6)}" y1="-1" x2="${f1(x)}" y2="-1" stroke="${I}" stroke-width="2.2"/><path d="M${f1(x - 4.5)} 12.5 h9 l-1.4 -4.5 h-6.2z" fill="${I}"/><path d="M${f1(x)} -11 C ${f1(x + 5.4)} -10, ${f1(x + 5.4)} 4, ${f1(x + 2)} 9 h-4 C ${f1(x - 5.4)} 4, ${f1(x - 5.4)} -10, ${f1(x)} -11z" fill="var(--olive)" stroke="${I}" stroke-width="1.1"/><rect x="${f1(x - 4.6)}" y="-4" width="9.2" height="2.2" fill="var(--warm)"/></g>`;
+    });
+  // Armer i karbonfiber, smalere ut mot motoren
   g += G.arms
-    .map(
-      (a) =>
-        `<line x1="0" y1="0" x2="${Math.cos(a) * arm}" y2="${Math.sin(a) * arm}" stroke="var(--ink)" stroke-width="${G.aw * k * 0.75}" stroke-linecap="round"/>`,
-    )
+    .map((a) => {
+      const ux = Math.cos(a),
+        uy = Math.sin(a),
+        w0 = G.aw * (br / G.br) * 0.5,
+        w1 = w0 * 0.62,
+        pt = (t, w) => f1(ux * arm * t - uy * w) + ',' + f1(uy * arm * t + ux * w);
+      return `<polygon points="${pt(0, w0)} ${pt(1, w1)} ${pt(1, -w1)} ${pt(0, -w0)}" fill="var(--carbon)" stroke="${I}" stroke-width=".7"/><line x1="${f1(ux * arm * 0.3 - uy * w1 * 0.35)}" y1="${f1(uy * arm * 0.3 + ux * w1 * 0.35)}" x2="${f1(ux * arm * 0.85 - uy * w1 * 0.35)}" y2="${f1(uy * arm * 0.85 + ux * w1 * 0.35)}" stroke="#fff" stroke-opacity=".16" stroke-width="1"/>`;
+    })
     .join('');
+  // Motorer og propeller
+  const bell = rr * (m.motor === 'pow' ? 0.36 : m.motor === 'std' ? 0.32 : 0.28);
   g += G.arms
     .map((a, i) => {
       const x = Math.cos(a) * arm,
-        y = Math.sin(a) * arm;
-      return `<circle cx="${x}" cy="${y}" r="${rr}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="1.5"/>${m.motor === 'pow' ? `<circle cx="${x}" cy="${y}" r="${rr * 0.62}" fill="none" stroke="${col}" stroke-opacity=".5"/>` : ''}<g class="${anim ? 'rot' + (i % 2 ? ' ccw' : '') : ''}"><line x1="${x - rr * 0.9}" y1="${y}" x2="${x + rr * 0.9}" y2="${y}" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-opacity=".7"/><circle cx="${x}" cy="${y}" r="2.6" fill="var(--ink)"/></g>`;
+        y = Math.sin(a) * arm,
+        a0 = 0.6 + i * 1.1;
+      if (!m.motor)
+        return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(rr * 0.28)}" fill="var(--panel)" stroke="var(--mute)" stroke-width="1.2"/><circle cx="${f1(x)}" cy="${f1(y)}" r=".9" fill="var(--mute)"/>${edit ? `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(rr)}" ${DASH}/>` : ''}`;
+      let o = '';
+      if (coax.has(a))
+        o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(rr * 1.08)}" fill="${col}" fill-opacity=".07" stroke="${col}" stroke-opacity=".55" stroke-width="1"/><g class="${anim ? 'rot' + (i % 2 ? '' : ' ccw') : ''}"><path d="${blades(x, y, rr * 1.02, rr * 0.15, a0 + 1.57)}" fill="${I}" fill-opacity=".38"/></g>`;
+      o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(rr)}" fill="${col}" fill-opacity=".1" stroke="${col}" stroke-opacity=".8" stroke-width="1.1"/>`;
+      if (coax.has(a))
+        o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(bell * 1.4)}" fill="var(--carbon)" stroke="${I}" stroke-width=".8"/>`;
+      o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(bell)}" fill="var(--metal)" stroke="${I}" stroke-width="1"/>`;
+      if (m.motor === 'pow')
+        o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(bell * 0.66)}" fill="none" stroke="${I}" stroke-width=".8" stroke-dasharray="1.2 1"/>`;
+      o += `<g class="${anim ? 'rot' + (i % 2 ? ' ccw' : '') : ''}"><path d="${blades(x, y, rr * 0.95, rr * 0.15, a0)}" fill="${I}" fill-opacity=".78"/><circle cx="${f1(x)}" cy="${f1(y)}" r="1.5" fill="${I}"/></g>`;
+      return o;
     })
     .join('');
-  const ads = addsOf(m),
-    hps = hardpts(m);
-  hps.forEach(([x, y, x0, y0], i) => {
-    const a = ads[i];
-    if (!a && !edit) return;
-    g +=
-      `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--ink)" stroke-width="2.4"${a ? '' : ' stroke-dasharray="2 2" stroke-opacity=".45"'}/>` +
-      (a
-        ? addIcon(a, x, y, 1.1, col)
-        : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="var(--panel)" fill-opacity=".5" stroke="var(--mute)" stroke-width="1.3" stroke-dasharray="2.5 2"/>`);
+  // Panserskall rundt skroget
+  if (m.armor === 'light' || m.armor === 'heavy')
+    g += bodySVG(
+      m,
+      br + (m.armor === 'heavy' ? 5.5 : 3),
+      'var(--olive)',
+      ` stroke="${I}" stroke-width="1.1"`,
+    );
+  if (m.armor === 'heavy')
+    [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ].forEach(([sx, sy]) => {
+      g += `<circle cx="${f1(sx * (hw + 2.6))}" cy="${f1(sy * (hl + 1.2))}" r="1" fill="${I}"/>`;
+    });
+  // Panserplater langs sidene
+  spots.forEach(([x, , k]) => {
+    if (k !== 'plate') return;
+    g += `<rect x="${f1(x - 1.8)}" y="${f1(-hl * 0.62)}" width="3.6" height="${f1(hl * 1.24)}" rx=".8" fill="var(--olive)" stroke="${I}" stroke-width="1"/><circle cx="${f1(x)}" cy="${f1(-hl * 0.45)}" r=".8" fill="${I}"/><circle cx="${f1(x)}" cy="${f1(hl * 0.45)}" r=".8" fill="${I}"/>`;
   });
-  if (m.weapon === 'intc')
-    [-1, 1].forEach((s) => {
-      const x = s * (br + 7);
-      g += `<rect x="${x - 3}" y="-12" width="6" height="24" rx="3" fill="var(--ink)"/><path d="M${x - 3} -12 l3 -6 l3 6z" fill="var(--warm)"/>`;
+  // Skroget: karbonplate med toppdeksel i lagfargen og avstandsskruer
+  g += bodySVG(m, br, 'var(--carbon)', ` stroke="${I}" stroke-width="1"`);
+  g += bodySVG(m, br * 0.84, col);
+  [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ].forEach(([sx, sy]) => {
+    g += `<circle cx="${f1(sx * hw * 0.62)}" cy="${f1(sy * hl * 0.74)}" r="1.1" fill="var(--metal)" stroke="${I}" stroke-width=".5"/>`;
+  });
+  // Batterier: hovedbatteriet følger med motoren, ekstra batterier ligger ved siden av
+  if (m.motor || nb) {
+    const pk = packs(m, nb);
+    pk.forEach((p, i) => {
+      if (!i && !m.motor) return;
+      g += `<rect x="${f1(p.x)}" y="${f1(p.y)}" width="${f1(p.w)}" height="${f1(p.h)}" rx="1.3" fill="var(--lipo)" stroke="${I}" stroke-width=".9"/><rect x="${f1(p.x + 0.8)}" y="${f1(p.y + 1)}" width="${f1(Math.max(0.6, p.w - 1.6))}" height="2" fill="${i ? 'var(--good)' : 'var(--panel)'}" fill-opacity="${i ? 1 : 0.55}"/>`;
     });
-  if (m.weapon === 'bomb')
-    [-1, 1].forEach((s) => {
-      const x = s * (br + 10.5);
-      g += `<path d="M${x - 3.2} 8 l-2.6 7 h11.6 l-2.6 -7z" fill="var(--ink)"/><ellipse cx="${x}" cy="0" rx="4.9" ry="10.5" fill="var(--ink)"/><rect x="${x - 4.9}" y="-4" width="9.8" height="2.8" fill="var(--warm)"/>`;
+    const x0 = pk[m.motor ? 0 : 1].x,
+      x1 = pk[pk.length - 1].x + pk[pk.length - 1].w;
+    [0.05, 0.38].forEach((t) => {
+      g += `<rect x="${f1(x0 - 1.2)}" y="${f1(-hl * 0.36 + hl * 0.92 * t + hl * 0.15)}" width="${f1(x1 - x0 + 2.4)}" height="1.8" fill="${I}" fill-opacity=".75"/>`;
     });
-  if (m.armor !== 'none') g += bodySVG(m, br + (m.armor === 'heavy' ? 7 : 4), 'var(--ink)');
-  g += bodySVG(m, br, col);
-  g += `<circle cx="${-br * 0.35}" cy="${-br * 0.35}" r="${br * 0.42}" fill="#fff" fill-opacity=".32"/>`;
-  if (m.weapon === 'kami')
-    g += `<path d="M${-br * 0.6} ${-br + 2} L0 ${-br - 17} L${br * 0.6} ${-br + 2}z" fill="var(--warm)" stroke="var(--ink)" stroke-width="1.6"/>`;
-  if (m.weapon === 'mg')
-    g += `<rect x="-5" y="${-br - 18}" width="3.6" height="20" fill="var(--ink)"/><rect x="1.4" y="${-br - 18}" width="3.6" height="20" fill="var(--ink)"/><rect x="-7" y="${-br - 4}" width="14" height="8" rx="2" fill="var(--ink)"/>`;
-  if (m.weapon === 'jam')
-    [0, 1, 2].forEach((i) => {
-      g += `<path d="M${-8 - i * 6} ${-br - 4 - i * 5} Q0 ${-br - 11 - i * 7} ${8 + i * 6} ${-br - 4 - i * 5}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
-    });
-  if (m.weapon === 'scout')
-    g += `<circle cy="${-br - 7}" r="7" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.6"/><circle cy="${-br - 7}" r="3" fill="var(--blue)"/>`;
-  if (m.sensor === 'cam') g += `<circle cy="${-br * 0.35}" r="3.2" fill="var(--ink)"/>`;
-  if (m.sensor === 'th')
-    g += `<circle cy="${-br * 0.35}" r="5" fill="var(--warm)" stroke="var(--ink)" stroke-width="1.6"/>`;
-  if (m.sensor === 'radar')
-    g += `<circle r="${br * 0.6}" fill="none" stroke="var(--panel)" stroke-width="1.8"/><line x1="0" y1="0" x2="${br * 0.42}" y2="${-br * 0.42}" stroke="var(--panel)" stroke-width="1.8"/>`;
+  }
+  // Sensor foran på skroget
+  const sy = -hl * 0.72;
+  if (m.sensor === 'cam')
+    g += `<rect x="-3.2" y="${f1(sy - 2.6)}" width="6.4" height="5.2" rx="1.2" fill="${I}"/><circle cy="${f1(sy - 0.4)}" r="1.8" fill="var(--blue)"/><circle cx="-.6" cy="${f1(sy - 1)}" r=".5" fill="#fff"/>`;
+  else if (m.sensor === 'th')
+    g += `<rect x="-4.2" y="${f1(sy - 3)}" width="8.4" height="6" rx="1.4" fill="${I}"/><circle cy="${f1(sy - 0.3)}" r="2.5" fill="var(--warm)" stroke="var(--carbon)" stroke-width="1"/>`;
+  else if (m.sensor === 'radar')
+    g += `<rect x="${f1(-hw * 0.6)}" y="${f1(sy - 2.6)}" width="${f1(hw * 1.2)}" height="4.6" rx=".8" fill="var(--panel2)" stroke="${I}" stroke-width="1.1"/>${[-0.3, 0, 0.3].map((t) => `<line x1="${f1(hw * t)}" y1="${f1(sy - 2.2)}" x2="${f1(hw * t)}" y2="${f1(sy + 1.6)}" stroke="${I}" stroke-width=".6"/>`).join('')}`;
+  else if (edit) g += `<circle cy="${f1(sy)}" r="4.2" ${DASH}/>`;
+  // Styring bak på skroget
+  const ly = hl * 0.8;
   if (m.link === 'radio')
-    g += `<line x1="${br * 0.5}" y1="${br * 0.5}" x2="${br * 0.5 + 7}" y2="${br + 13}" stroke="var(--ink)" stroke-width="1.8"/><circle cx="${br * 0.5 + 7}" cy="${br + 13}" r="2.3" fill="var(--ink)"/>`;
-  if (m.link === 'fiber')
-    g += `<circle cy="${br * 0.55}" r="5.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.2"/>`;
-  if (m.link === 'auto')
-    g += `<rect x="-5.5" y="${br * 0.3}" width="11" height="11" rx="1.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.8"/><rect x="-2.2" y="${br * 0.3 + 3.3}" width="4.4" height="4.4" fill="var(--ink)"/>`;
+    g += `<rect x="-2.6" y="${f1(ly - 1.6)}" width="5.2" height="3.4" rx=".8" fill="${I}"/>${[-1, 1].map((sd) => `<line x1="${sd * 1.4}" y1="${f1(ly + 1)}" x2="${sd * 6}" y2="${f1(hl + 11)}" stroke="${I}" stroke-width="1.4" stroke-linecap="round"/><circle cx="${sd * 6}" cy="${f1(hl + 11)}" r="1.6" fill="${I}"/>`).join('')}`;
+  else if (m.link === 'fiber')
+    g += `<circle cy="${f1(ly)}" r="4.6" fill="var(--panel)" stroke="${I}" stroke-width="1.6"/><circle cy="${f1(ly)}" r="2.6" fill="none" stroke="var(--mute)" stroke-width=".8"/><circle cy="${f1(ly)}" r="1.1" fill="${I}"/>`;
+  else if (m.link === 'auto')
+    g += `<rect x="-4" y="${f1(ly - 3)}" width="8" height="6" rx="1" fill="var(--panel)" stroke="${I}" stroke-width="1.3"/><rect x="-1.6" y="${f1(ly - 1.6)}" width="3.2" height="3.2" fill="${I}"/>`;
+  else if (edit) g += `<circle cy="${f1(ly)}" r="4.2" ${DASH}/>`;
+  // Last foran
+  const wy = -hl - 6;
+  if (m.weapon === 'jam')
+    g +=
+      `<rect x="-5" y="${f1(-hl - 3)}" width="10" height="5" rx="1" fill="var(--panel2)" stroke="${I}" stroke-width="1.2"/>` +
+      [0, 1, 2]
+        .map(
+          (i) =>
+            `<path d="M${-5 - i * 4} ${f1(-hl - 5 - i * 4)} Q0 ${f1(-hl - 10 - i * 6)} ${5 + i * 4} ${f1(-hl - 5 - i * 4)}" fill="none" stroke="${I}" stroke-width="1.6"/>`,
+        )
+        .join('');
+  else if (m.weapon === 'scout')
+    g += `<circle cy="${f1(wy)}" r="6" fill="var(--panel)" stroke="${I}" stroke-width="2"/><circle cy="${f1(wy)}" r="2.8" fill="var(--blue)"/><circle cx="-1" cy="${f1(wy - 1)}" r=".8" fill="#fff"/>`;
+  else if (!m.weapon && edit)
+    g += `<rect x="-5" y="${f1(-hl - 15)}" width="10" height="13" rx="2" ${DASH}/>`;
+  // Tilleggsdeler som sitter oppå
+  spots.forEach(([x, y, k, j]) => {
+    if (k === 'opt')
+      g += `<rect x="${f1(x - 1.9)}" y="${f1(y - 2)}" width="3.8" height="6" rx="1" fill="${I}"/><circle cx="${f1(x)}" cy="${f1(y - 2)}" r="2" fill="var(--blue)" stroke="${I}" stroke-width=".9"/>`;
+    else if (k === 'gim')
+      g += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${j ? 4.4 : 5.4}" fill="none" stroke="var(--metal)" stroke-width="1.6"/><path d="M${f1(x - (j ? 4.4 : 5.4))} ${f1(y)} h-1.6 M${f1(x + (j ? 4.4 : 5.4))} ${f1(y)} h1.6" stroke="${I}" stroke-width="1.6"/>`;
+    else if (k === 'ecm')
+      g += `<circle cx="${f1(x)}" cy="${f1(y)}" r="3.4" fill="var(--panel2)" stroke="${I}" stroke-width="1.1"/>${[0, 1, 2, 3].map((q) => `<circle cx="${f1(x + Math.cos(q * 1.571) * 1.7)}" cy="${f1(y + Math.sin(q * 1.571) * 1.7)}" r=".55" fill="${I}"/>`).join('')}`;
+  });
   if (edit)
-    g += `<g class="hs"><circle r="${(br * 0.95).toFixed(1)}" data-act="tcat" data-c="frame"><title>Skrog</title></circle>${G.arms.map((a) => `<circle cx="${(Math.cos(a) * arm).toFixed(1)}" cy="${(Math.sin(a) * arm).toFixed(1)}" r="${rr.toFixed(1)}" data-act="tcat" data-c="motor"><title>Motor</title></circle>`).join('')}<circle cy="${(-br - 10).toFixed(1)}" r="9" data-act="tcat" data-c="weapon"><title>Last</title></circle><circle cy="${(-br * 0.35).toFixed(1)}" r="6" data-act="tcat" data-c="sensor"><title>Sensor</title></circle><circle cy="${(br * 0.6).toFixed(1)}" r="6" data-act="tcat" data-c="link"><title>Styring</title></circle>${hps.map(([x, y], i) => (ads[i] ? `<circle class="rm" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9.5" data-act="unadd" data-i="${i}"><title>Ta av ${ADD[ads[i]].n.toLowerCase()}</title></circle>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" data-act="tcat" data-c="add"><title>Ledig festepunkt</title></circle>`)).join('')}</g>`;
+    g += `<g class="hs"><circle r="${f1(br * 0.95)}" data-act="tcat" data-c="frame"><title>Skrog</title></circle>${G.arms.map((a) => `<circle cx="${f1(Math.cos(a) * arm)}" cy="${f1(Math.sin(a) * arm)}" r="${f1(rr)}" data-act="tcat" data-c="motor"><title>Motor</title></circle>`).join('')}<circle cy="${f1(-hl - 10)}" r="9" data-act="tcat" data-c="weapon"><title>Last</title></circle><circle cy="${f1(sy)}" r="6" data-act="tcat" data-c="sensor"><title>Sensor</title></circle><circle cy="${f1(ly)}" r="6" data-act="tcat" data-c="link"><title>Styring</title></circle>${spots.map(([x, y, k], i) => `<circle class="rm" cx="${f1(x)}" cy="${f1(y)}" r="${k === 'bat' ? 5 : 6.5}" data-act="unadd" data-i="${i}"><title>Ta av ${ADD[k].n.toLowerCase()}</title></circle>`).join('')}</g>`;
   return `<svg viewBox="-56 -56 112 112" aria-hidden="true">${g}</svg>`;
 }
+/* Ikoner for bakkeforsvaret i fabrikken: sandsekkvoll og våpenet sett ovenfra. */
 export function defSVG(k) {
-  const b = `<circle r="34" fill="var(--panel2)" stroke="var(--ink)" stroke-width="3" stroke-dasharray="7 4"/>`;
+  const I = 'var(--ink)',
+    b = `<circle r="38" fill="var(--concrete)"/><circle r="34" fill="none" stroke="var(--sand)" stroke-width="9"/><circle r="38.5" fill="none" stroke="${I}" stroke-width="1.4" stroke-dasharray="6 3" stroke-opacity=".5"/><circle r="29.5" fill="none" stroke="${I}" stroke-width="1.4" stroke-dasharray="6 3" stroke-opacity=".5"/>`;
+  let g = '';
   if (k === 'point')
-    return `<svg viewBox="-56 -56 112 112" aria-hidden="true">${b}<circle r="17" fill="var(--blue)" stroke="var(--ink)" stroke-width="3"/><rect x="-6" y="-48" width="5" height="34" fill="var(--ink)"/><rect x="1" y="-48" width="5" height="34" fill="var(--ink)"/></svg>`;
-  if (k === 'area')
-    return `<svg viewBox="-56 -56 112 112" aria-hidden="true">${b}<rect x="-20" y="-22" width="40" height="40" rx="4" fill="var(--blue)" stroke="var(--ink)" stroke-width="3"/>${[
-      [-9, -11],
-      [9, -11],
-      [-9, 7],
-      [9, 7],
-    ]
-      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.5" fill="var(--ink)"/>`)
-      .join('')}</svg>`;
-  return `<svg viewBox="-56 -56 112 112" aria-hidden="true">${b}<line x1="0" y1="22" x2="0" y2="-18" stroke="var(--ink)" stroke-width="5"/>${[14, 24, 34].map((r) => `<path d="M${-r * 0.75} ${-16 - r * 0.25} Q0 ${-16 - r * 0.95} ${r * 0.75} ${-16 - r * 0.25}" fill="none" stroke="var(--blue)" stroke-width="3.4"/>`).join('')}</svg>`;
+    g = `<rect x="-7.5" y="-50" width="5" height="36" fill="${I}"/><rect x="2.5" y="-50" width="5" height="36" fill="${I}"/><rect x="-9" y="-52" width="8" height="5" fill="${I}"/><rect x="1" y="-52" width="8" height="5" fill="${I}"/><circle r="18" fill="var(--blue)" stroke="${I}" stroke-width="3"/><rect x="-11" y="-5" width="22" height="12" rx="2" fill="var(--carbon)"/><circle cx="-6" cy="-7" r="6" fill="#fff" fill-opacity=".25"/>`;
+  else if (k === 'area')
+    g =
+      `<rect x="-16" y="-28" width="32" height="56" rx="3" fill="var(--olive)" stroke="${I}" stroke-width="3"/><rect x="-14" y="-28" width="28" height="12" rx="2" fill="var(--carbon)"/><rect x="-14.5" y="-11" width="29" height="34" rx="2" fill="var(--blue)" stroke="${I}" stroke-width="3"/>` +
+      [
+        [-7, -2],
+        [7, -2],
+        [-7, 14],
+        [7, 14],
+      ]
+        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="${I}"/>`)
+        .join('');
+  else
+    g =
+      [0, 2.09, 4.19]
+        .map(
+          (a) =>
+            `<line x1="6" y1="-6" x2="${(6 + Math.cos(a) * 27).toFixed(1)}" y2="${(-6 + Math.sin(a) * 27).toFixed(1)}" stroke="${I}" stroke-width="1.5" stroke-opacity=".5"/>`,
+        )
+        .join('') +
+      `<rect x="-22" y="4" width="25" height="17" rx="2" fill="var(--blue)" stroke="${I}" stroke-width="3"/><circle cx="6" cy="-6" r="7" fill="var(--carbon)"/><path d="M-8 -6 H20 M6 -20 V8" stroke="${I}" stroke-width="3.4" stroke-linecap="round"/>` +
+      [10, 17]
+        .map(
+          (r) =>
+            `<path d="M${6 - r * 0.7} ${-6 - r * 0.7} A ${r} ${r} 0 0 1 ${6 + r * 0.7} ${-6 - r * 0.7}" fill="none" stroke="var(--blue)" stroke-width="2.6"/>`,
+        )
+        .join('');
+  return `<svg viewBox="-56 -56 112 112" aria-hidden="true">${b}${g}</svg>`;
 }

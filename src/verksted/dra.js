@@ -2,10 +2,9 @@
  * Dra og slipp av deler fra skuffen opp på dronen i verkstedet.
  */
 
-import { hardpts, slotPos, svgToPx } from '../grafikk/tegninger.js';
+import { nextAddPos, slotPos, svgToPx } from '../grafikk/tegninger.js';
 import { $ } from '../grensesnitt/hjelpere.js';
 import { S } from '../lagring/lagring.js';
-import { addsOf } from './deler.js';
 import { addOn, equip, hideTarget, showTarget } from './verksted.js';
 
 let DRG = null;
@@ -21,7 +20,7 @@ function startDrag(e) {
   document.body.classList.add('dragging');
   const stg = $('stage');
   if (stg) stg.classList.add('armed');
-  showTarget(c.dataset.c);
+  showTarget(c.dataset.c, c.dataset.k);
   moveDrag(e);
 }
 function moveDrag(e) {
@@ -52,7 +51,7 @@ function endDrag(drop) {
   if (drop && DRG.over) {
     const d = S.designs[S.sel],
       sv = document.querySelector('#stdr svg'),
-      pos = cat === 'add' ? hardpts(d.m)[addsOf(d.m).length] || [0, 0] : slotPos(d.m, cat);
+      pos = cat === 'add' ? nextAddPos(d.m, k) || [0, 0] : slotPos(d.m, cat);
     if (sv) {
       const q = svgToPx(sv, pos[0], pos[1]);
       g.style.transition = 'left .15s ease-in,top .15s ease-in,transform .15s,opacity .15s';

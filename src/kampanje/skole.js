@@ -11,7 +11,7 @@ const SCHOOL = [
   [
     'design',
     'Bygg en drone',
-    'Dra en del opp på dronen i verkstedet, eller start fra en mal.',
+    'Monter motor, sensor, styring og last på det tomme skroget i verkstedet.',
     'verksted',
   ],
   [

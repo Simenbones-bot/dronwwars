@@ -279,13 +279,27 @@ export const addsOf = (m) => {
     .filter((k) => ADD[k] && (c[k] = (c[k] || 0) + 1) <= 2)
     .slice(0, SLOTS[m.frame] || 0);
 };
+/* Deler som må velges før dronen kan bygges. Et nytt design starter med bare
+   skroget, og disse er tomme (null) til spilleren monterer noe. */
+const NIL = { w: 0, c: 0, t: 0, hp: 0, th: 0, end: 0, rng: 0, acc: 0 };
+export const missing = (m) => CATS.map((x) => x[0]).filter((c) => !MOD[c][m[c]]);
+export const complete = (m) => missing(m).length === 0;
+/* Et tomt design: bare et lett skrog, ingenting montert. */
+export const blankM = () => ({
+  frame: 'lite',
+  motor: null,
+  sensor: null,
+  link: null,
+  armor: 'none',
+  weapon: null,
+});
 export function stats(m) {
-  const f = MOD.frame[m.frame],
-    mo = MOD.motor[m.motor],
-    s = MOD.sensor[m.sensor],
-    l = MOD.link[m.link],
-    a = MOD.armor[m.armor],
-    w = MOD.weapon[m.weapon];
+  const f = MOD.frame[m.frame] || MOD.frame.lite,
+    mo = MOD.motor[m.motor] || NIL,
+    s = MOD.sensor[m.sensor] || NIL,
+    l = MOD.link[m.link] || NIL,
+    a = MOD.armor[m.armor] || NIL,
+    w = MOD.weapon[m.weapon] || NIL;
   const P = [f, mo, s, l, a, w],
     ad = addsOf(m),
     na = (k) => ad.filter((x) => x === k).length;
