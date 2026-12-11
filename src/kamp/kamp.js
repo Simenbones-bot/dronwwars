@@ -7,10 +7,11 @@ import { check, fleet, limits, renderFabSide, renderOrders } from '../fabrikk/fa
 import { DEF } from '../fabrikk/forsvar.js';
 import { award, checkAch } from '../forskning/utmerkelser.js';
 import { newDecals, tseed } from '../grafikk/kart.js';
+import { frameQ, resetQ } from '../grafikk/kvalitet.js';
 import { onFx, P, setP, setShake, shake, stepParts } from '../grafikk/partikler.js';
 import { draw } from '../grafikk/slagmark.js';
 import { newRep, renderAll, renderNav, setNewRep, setTab, syncBody } from '../grensesnitt/faner.js';
-import { $, clone, esc, mmss, MQ, RM, TOUCH } from '../grensesnitt/hjelpere.js';
+import { $, buzz, clone, esc, mmss, MQ, RM, TOUCH } from '../grensesnitt/hjelpere.js';
 import { audioInit, sfx } from '../grensesnitt/lyd.js';
 import { toast } from '../grensesnitt/varsler.js';
 import { newParts, partName } from '../verksted/deler.js';
@@ -126,6 +127,7 @@ export function launchBattle(F, E, seed, info, opt) {
     RI.rank = cm.r;
   }
   B = battle(F, E, seed, opt);
+  resetQ();
   RI.hadRes = B.rq[0].length > 0;
   RI.resManual = false;
   B.tseed = RI.tseed;
@@ -292,6 +294,7 @@ function pop(txt, cls) {
 function hurtFlash() {
   const f = $('field');
   f.classList.add('hurt');
+  buzz(40, S.sound);
   clearTimeout(hurtTO);
   hurtTO = setTimeout(() => f.classList.remove('hurt'), 60);
 }
@@ -340,6 +343,7 @@ function loop(ts) {
   const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0;
   lastTs = ts;
   if (mode === 'run' && !paused) {
+    frameQ(dt);
     const sp = speed * (slow > 0 ? 0.3 : 1);
     if (slow > 0) slow = Math.max(0, slow - dt);
     acc += dt * sp;
@@ -533,6 +537,7 @@ function done() {
     if (win) {
       sfx('fan', 500, 1);
       confetti(starsFor(r) === 3 ? 80 : 45);
+      buzz([60, 80, 60], S.sound);
     } else if (r.winner === 1) sfx('lose', 500, 1);
   }
   $('coach').hidden = true;

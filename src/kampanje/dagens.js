@@ -81,6 +81,13 @@ export function shareDaily() {
     txt = `Dronefabrikken · Dagens oppdrag ${dlabel()}\nOperasjon ${x.code} · regel: ${x.rn}\n${ds.best ? starTxt(ds.best) : 'Ikke løst ennå'} · ${ds.tries} forsøk${S.daily.streak > 1 && ds.won ? ' · ' + S.daily.streak + ' dager på rad' : ''}`;
   const ok = () => toast('Kopiert', 'Lim inn resultatet der du vil dele det.'),
     bad = () => toast('Kunne ikke kopiere', txt.replace(/\n/g, ' · '));
+  // Telefonens delingsmeny når den finnes, ellers utklippstavlen.
+  if (navigator.share) {
+    navigator.share({ text: txt }).catch((e) => {
+      if (e && e.name !== 'AbortError') navigator.clipboard.writeText(txt).then(ok, bad);
+    });
+    return;
+  }
   try {
     navigator.clipboard.writeText(txt).then(ok, bad);
   } catch (e) {

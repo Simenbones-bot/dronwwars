@@ -58,11 +58,18 @@ export function tx(c, fn, str, x, y) {
   c[fn](str, 0, 0);
   c.restore();
 }
+/* Høyeste oppløsning lerretet tegnes i (piksler per CSS-piksel). Senkes av
+   seg selv når telefonen ikke klarer å tegne kampen jevnt, eller av valget
+   «Grafikk: enkel». Færre piksler er det som hjelper mest på svake telefoner. */
+export let QCAP = 2;
+export function setQCAP(v) {
+  return (QCAP = v);
+}
 export function resize() {
   const f = $('field'),
     r = f.getBoundingClientRect();
   if (!r.width) return;
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = Math.min(QCAP, window.devicePixelRatio || 1);
   const nw = Math.round(r.width * DPR),
     nh = Math.round(r.height * DPR),
     rot = r.height > r.width * 1.08;
