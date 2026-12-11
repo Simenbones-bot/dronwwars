@@ -59,6 +59,7 @@ export function fresh() {
     school: true,
     tut: {},
     daily: {},
+    syn: {},
   };
 }
 export function newRunObj(best) {
