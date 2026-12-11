@@ -23,7 +23,8 @@ import {
   tx,
 } from './kart.js';
 import { drawParts, puff, shake } from './partikler.js';
-import { bodyPath, geo } from './tegninger.js';
+import { paintBase, paintDef } from './anlegg.js';
+import { canvasPainter, extent, geo, paintDrone } from './drone.js';
 import { RM } from '../grensesnitt/hjelpere.js';
 import { hover } from '../grensesnitt/verktoytips.js';
 import { B, mode, paused, vt } from '../kamp/kamp.js';
@@ -32,140 +33,12 @@ import { curWx, enemy, FREE, known } from '../kampanje/kampanje.js';
 import { S } from '../lagring/lagring.js';
 import { stats } from '../verksted/deler.js';
 
-export function droneShape(c, m, col, t, jam, ammo, wreck) {
-  const G = geo(m),
-    arm = G.arm,
-    rr = G.rr,
-    br = G.br;
-  c.lineCap = 'round';
-  c.strokeStyle = C.ink;
-  c.lineWidth = G.aw;
-  c.beginPath();
-  for (const a of G.arms) {
-    c.moveTo(0, 0);
-    c.lineTo(Math.cos(a) * arm, Math.sin(a) * arm);
-  }
-  c.stroke();
-  G.arms.forEach((a, i) => {
-    const x = Math.cos(a) * arm,
-      y = Math.sin(a) * arm;
-    c.fillStyle = col;
-    c.globalAlpha = wreck ? 0.1 : 0.2;
-    c.beginPath();
-    c.arc(x, y, rr, 0, 6.29);
-    c.fill();
-    c.globalAlpha = wreck ? 0.4 : 0.8;
-    c.strokeStyle = col;
-    c.lineWidth = 0.45;
-    c.stroke();
-    if (!wreck) {
-      const ra = t * (i % 2 ? -47 : 47) + i * 1.7;
-      c.globalAlpha = 0.65;
-      c.strokeStyle = C.ink;
-      c.lineWidth = 0.6;
-      c.beginPath();
-      c.moveTo(x + Math.cos(ra) * rr * 0.9, y + Math.sin(ra) * rr * 0.9);
-      c.lineTo(x - Math.cos(ra) * rr * 0.9, y - Math.sin(ra) * rr * 0.9);
-      c.stroke();
-    }
-    c.globalAlpha = 1;
-    c.fillStyle = C.ink;
-    c.beginPath();
-    c.arc(x, y, 0.5, 0, 6.29);
-    c.fill();
-  });
-  if (m.weapon === 'intc' && ammo > 0) {
-    for (let k = 0; k < ammo; k++) {
-      const sx = (k % 2 ? 1 : -1) * (br + 1.1 + Math.floor(k / 2) * 1.2);
-      c.fillStyle = C.ink;
-      c.fillRect(sx - 0.45, -1.9, 0.9, 3.8);
-      c.fillStyle = C.warm;
-      c.fillRect(sx - 0.45, -2.5, 0.9, 0.7);
-    }
-  }
-  if (m.weapon === 'bomb' && ammo > 0) {
-    for (let k = 0; k < Math.min(4, ammo); k++) {
-      const sx = (k % 2 ? 1 : -1) * (br + 1.6 + Math.floor(k / 2) * 1.7);
-      c.fillStyle = C.ink;
-      c.beginPath();
-      c.ellipse(sx, 0.2, 0.8, 1.75, 0, 0, 6.29);
-      c.fill();
-      c.fillStyle = C.warm;
-      c.fillRect(sx - 0.8, -0.6, 1.6, 0.42);
-    }
-  }
-  if (m.armor !== 'none') {
-    c.fillStyle = C.ink;
-    c.beginPath();
-    bodyPath(c, m, br + (m.armor === 'heavy' ? 1.1 : 0.6));
-    c.fill();
-  }
-  c.fillStyle = jam ? C.mute : col;
-  c.beginPath();
-  bodyPath(c, m, br);
-  c.fill();
-  c.fillStyle = 'rgba(255,255,255,.35)';
-  c.beginPath();
-  c.arc(-br * 0.35, -br * 0.35, br * 0.42, 0, 6.29);
-  c.fill();
-  if (m.weapon === 'kami') {
-    c.fillStyle = C.warm;
-    c.strokeStyle = C.ink;
-    c.lineWidth = 0.35;
-    c.beginPath();
-    c.moveTo(-br * 0.6, -br + 0.3);
-    c.lineTo(0, -br - 2.9);
-    c.lineTo(br * 0.6, -br + 0.3);
-    c.closePath();
-    c.fill();
-    c.stroke();
-  }
-  if (m.weapon === 'mg') {
-    c.fillStyle = C.ink;
-    c.fillRect(-0.85, -br - 3.1, 0.6, 3.3);
-    c.fillRect(0.25, -br - 3.1, 0.6, 3.3);
-  }
-  if (m.weapon === 'jam') {
-    c.strokeStyle = C.ink;
-    c.lineWidth = 0.4;
-    for (let i = 0; i < 3; i++) {
-      c.beginPath();
-      c.arc(0, -br + 0.5, 1 + i * 0.9, -2.4, -0.74);
-      c.stroke();
-    }
-  }
-  if (m.weapon === 'scout') {
-    c.fillStyle = C.panel;
-    c.strokeStyle = C.ink;
-    c.lineWidth = 0.45;
-    c.beginPath();
-    c.arc(0, -br - 1.2, 1.2, 0, 6.29);
-    c.fill();
-    c.stroke();
-  }
-  if (m.sensor === 'th') {
-    c.fillStyle = C.warm;
-    c.beginPath();
-    c.arc(0, -br * 0.35, 0.75, 0, 6.29);
-    c.fill();
-  }
-  if (m.sensor === 'radar') {
-    c.strokeStyle = C.panel;
-    c.lineWidth = 0.35;
-    const ra = t * 5;
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.lineTo(Math.cos(ra) * br * 0.65, Math.sin(ra) * br * 0.65);
-    c.stroke();
-  }
-  if (m.link === 'auto') {
-    c.fillStyle = C.panel;
-    c.fillRect(-0.7, br * 0.15, 1.4, 1.4);
-  }
-  if (!wreck && (t * 1.1 + arm) % 1 < 0.07) {
+export function droneShape(c, m, col, t, jam, ammo, wreck, lod) {
+  paintDrone(canvasPainter(c, col, C, lod || 1), m, { t, jam, ammo, wreck });
+  if (!wreck && (t * 1.1 + extent(m)) % 1 < 0.07) {
     c.fillStyle = '#fff';
     c.beginPath();
-    c.arc(0, br * 0.7, 0.6, 0, 6.29);
+    c.arc(0, geo(m).bh * 0.55, 0.45, 0, 6.29);
     c.fill();
   }
 }
@@ -185,7 +58,16 @@ function drawDrone(u, col, t) {
   ctx.translate(u.x + jx, u.y);
   ctx.rotate(a + (u.jam ? Math.sin(t * 23 + u.ph) * 0.4 : 0));
   ctx.scale(g, g);
-  droneShape(ctx, u.m, col, t, u.jam && Math.floor(t * 10 + u.ph * 3) % 2 === 0, u.ammo);
+  droneShape(
+    ctx,
+    u.m,
+    col,
+    t,
+    u.jam && Math.floor(t * 10 + u.ph * 3) % 2 === 0,
+    u.ammo,
+    false,
+    g * K * extent(u.m) > 22 ? 2 : 1,
+  );
   ctx.restore();
   if (u.jam) {
     ctx.strokeStyle = rgba('ink', 0.55);
@@ -290,53 +172,7 @@ function drawGround(u, col, t, hp) {
   ctx.translate(u.x, u.y);
   ctx.lineWidth = 1.1 / K;
   if (u.kind === 'base') {
-    ctx.fillStyle = rgba('panel2', 0.85);
-    ctx.strokeStyle = C.ink;
-    ctx.beginPath();
-    ctx.rect(-38, -46, 76, 92);
-    ctx.fill();
-    ctx.setLineDash([3, 2]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    [-1, 1].forEach((k) => {
-      ctx.strokeStyle = rgba('ink', 0.5);
-      ctx.beginPath();
-      ctx.arc(dir * 26, k * 26, 8, 0, 6.29);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(dir * 26 - 4, k * 26);
-      ctx.lineTo(dir * 26 + 4, k * 26);
-      ctx.moveTo(dir * 26, k * 26 - 4);
-      ctx.lineTo(dir * 26, k * 26 + 4);
-      ctx.stroke();
-    });
-    ctx.fillStyle = C.shadow;
-    ctx.fillRect(-14, -16, 32, 36);
-    ctx.fillStyle = C.panel;
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = 1.6 / K;
-    ctx.beginPath();
-    ctx.rect(-17, -19, 32, 36);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = col;
-    ctx.fillRect(-12, -14, 22, 26);
-    ctx.fillStyle = 'rgba(255,255,255,.3)';
-    ctx.fillRect(-12, -14, 22, 6);
-    ctx.save();
-    ctx.translate(-dir * 4, -22);
-    ctx.rotate(t * 1.6);
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = 1.4 / K;
-    ctx.beginPath();
-    ctx.moveTo(-6, 0);
-    ctx.lineTo(6, 0);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, 1.8, 0, 6.29);
-    ctx.fillStyle = C.ink;
-    ctx.fill();
-    ctx.restore();
+    paintBase(canvasPainter(ctx, col, C, 2), dir, t);
     if (hp && mode === 'run' && !paused) {
       const f = Math.max(0, u.hp / u.maxhp);
       if (f < 0.7 && Math.random() < 0.35)
@@ -354,57 +190,7 @@ function drawGround(u, col, t, hp) {
         ctx.fill();
       }
     }
-  } else {
-    ctx.fillStyle = rgba('panel2', 0.9);
-    ctx.strokeStyle = C.ink;
-    ctx.setLineDash([2.5, 1.5]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 12, 0, 6.29);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (u.type === 'ew') {
-      ctx.fillStyle = col;
-      ctx.fillRect(-5, -5, 10, 10);
-      ctx.strokeStyle = C.ink;
-      ctx.strokeRect(-5, -5, 10, 10);
-      ctx.fillStyle = C.ink;
-      ctx.beginPath();
-      ctx.arc(0, 0, 2, 0, 6.29);
-      ctx.fill();
-    } else {
-      ctx.rotate(aimOf(u, dir) + Math.PI / 2);
-      if (u.type === 'point') {
-        ctx.fillStyle = C.ink;
-        ctx.fillRect(-2.4, -14, 1.8, 10);
-        ctx.fillRect(0.6, -14, 1.8, 10);
-        ctx.fillStyle = col;
-        ctx.strokeStyle = C.ink;
-        ctx.beginPath();
-        ctx.arc(0, 0, 6.5, 0, 6.29);
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = col;
-        ctx.strokeStyle = C.ink;
-        ctx.beginPath();
-        ctx.rect(-7, -8, 14, 15);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = C.ink;
-        [
-          [-3.2, -4],
-          [3.2, -4],
-          [-3.2, 2.5],
-          [3.2, 2.5],
-        ].forEach(([x, y]) => {
-          ctx.beginPath();
-          ctx.arc(x, y, 1.9, 0, 6.29);
-          ctx.fill();
-        });
-      }
-    }
-  }
+  } else paintDef(canvasPainter(ctx, col, C, 2), u.type, u.type === 'ew' ? 0 : aimOf(u, dir), t);
   ctx.restore();
   if (hp && u.hp < u.maxhp) {
     const y = u.y + (u.kind === 'base' ? 52 : 17),

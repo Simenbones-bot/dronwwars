@@ -12,8 +12,8 @@ import { augs } from '../kampanje/fremstot.js';
 import { DAILY, ENDLESS, op, opKey, upOn } from '../kampanje/kampanje.js';
 import { ruleCheck } from '../kampanje/operasjoner.js';
 import { HIST, S } from '../lagring/lagring.js';
-import { stats } from '../verksted/deler.js';
-import { role } from '../verksted/verksted.js';
+import { ready, stats } from '../verksted/deler.js';
+import { lack, role } from '../verksted/verksted.js';
 
 export function fleet() {
   return {
@@ -28,7 +28,7 @@ export function fleet() {
         src: i,
         reserve: !!d.reserve,
       }))
-      .filter((d) => d.count > 0),
+      .filter((d) => d.count > 0 && ready(d.m)),
     defs: {
       ...S.defs,
     },
@@ -104,6 +104,8 @@ export function renderOrders() {
   h += S.designs
     .map((d, i) => {
       const st = stats(d.m);
+      if (!ready(d.m))
+        return `<div class="line">${droneSVG(d.m, 'var(--blue)')}<div><div class="nm">${esc(d.name)} <span class="muted" style="font-weight:400">uferdig</span></div><small>Mangler ${esc(lack(d.m))}. Gjør den ferdig i verkstedet før den kan bestilles.</small></div><div class="qty"><button class="ghost sm" data-act="edit" data-i="${i}">Til verkstedet</button></div></div>`;
       return `<div class="line">${droneSVG(d.m, 'var(--blue)')}<div><div class="nm">${esc(d.name)} <span class="muted" style="font-weight:400">${role(d.m)}</span></div><small>${st.cost} kr · ${st.time} t${st.chips ? ' · ' + st.chips + ' brikke' + (st.chips > 1 ? 'r' : '') : ''} per stk${d.count ? ` · sum ${fmt(st.cost * d.count)} kr` : ''}</small></div><div class="qty"><button class="ghost sm rsv" data-act="rsv" data-i="${i}" aria-pressed="${!!d.reserve}" title="Holdes igjen ved basen til du sender den, eller automatisk etter 45 sekunder">Reserve</button><button class="ghost sm" data-act="max" data-i="${i}" title="Fyll med det som er igjen av ressursene">Maks</button><div class="step"><button data-act="qty" data-i="${i}" data-v="-1" aria-label="Færre ${esc(d.name)}">−</button><output>${d.count}</output><button data-act="qty" data-i="${i}" data-v="1" aria-label="Flere ${esc(d.name)}">+</button></div></div></div>`;
     })
     .join('');

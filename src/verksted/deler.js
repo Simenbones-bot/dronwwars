@@ -279,19 +279,32 @@ export const addsOf = (m) => {
     .filter((k) => ADD[k] && (c[k] = (c[k] || 0) + 1) <= 2)
     .slice(0, SLOTS[m.frame] || 0);
 };
+/* Deler som må være på plass før dronen kan bygges. Panser kan stå tomt. */
+export const NEED = ['frame', 'motor', 'sensor', 'link', 'weapon'];
+/** Kategoriene som mangler en del. */
+export const missing = (m) => NEED.filter((c) => !MOD[c][m && m[c]]);
+/** Er dronen ferdig nok til å bygges og fly? */
+export const ready = (m) => !missing(m).length;
+/* Tom plass i en uferdig drone: teller ingenting. */
+const EMPTY = { hp: 0, w: 0, c: 0, t: 0, th: 0, end: 0, rng: 0, acc: 0, sz: 1, ev: 0 };
 export function stats(m) {
-  const f = MOD.frame[m.frame],
-    mo = MOD.motor[m.motor],
-    s = MOD.sensor[m.sensor],
-    l = MOD.link[m.link],
-    a = MOD.armor[m.armor],
-    w = MOD.weapon[m.weapon];
+  const g = (c) => MOD[c][m[c]] || EMPTY,
+    f = g('frame'),
+    mo = g('motor'),
+    s = g('sensor'),
+    l = g('link'),
+    a = g('armor'),
+    w = g('weapon');
   const P = [f, mo, s, l, a, w],
     ad = addsOf(m),
     na = (k) => ad.filter((x) => x === k).length;
   const weight = f.w + mo.w + s.w + a.w + w.w + ad.reduce((t, k) => t + ADD[k].w, 0);
-  let speed = Math.max(12, Math.min(165, (55 * mo.th * (1 + 0.2 * na('rot'))) / weight));
+  let speed = Math.max(
+    12,
+    Math.min(165, (55 * mo.th * (1 + 0.2 * na('rot'))) / Math.max(0.5, weight)),
+  );
   if (l.spd) speed *= l.spd;
+  if (!MOD.motor[m.motor]) speed = 0;
   const hp = f.hp + a.hp + (ADD.plate.hp || 12) * na('plate');
   const rng = Math.round(s.rng * (m.weapon === 'scout' ? 1.5 : 1) * (1 + 0.15 * na('opt')));
   const acc = Math.min(0.92, s.acc + (l.acc || 0) + 0.05 * na('gim'));
