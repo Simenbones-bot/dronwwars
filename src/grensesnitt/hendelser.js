@@ -13,6 +13,7 @@ import {
 } from '../fabrikk/fabrikk.js';
 import { discover, points, renderSyn, UPG } from '../forskning/forskning.js';
 import { award } from '../forskning/utmerkelser.js';
+import { applyQuality } from '../grafikk/kvalitet.js';
 import { draw } from '../grafikk/slagmark.js';
 import { renderAll, renderNav, renderWork, setTab } from './faner.js';
 import { $, clone, MQ, TOUCH } from './hjelpere.js';
@@ -380,6 +381,22 @@ document.addEventListener('click', (e) => {
         ? 'Sikker? Trykk igjen for å tilbakestille'
         : 'Sikker? Klikk igjen for å tilbakestille';
     }
+  } else if (a === 'gfx') {
+    S.gfx = S.gfx === 'enkel' ? 'auto' : 'enkel';
+    // Tilbake til «auto» prøver full oppløsning igjen.
+    if (S.gfx === 'auto') {
+      delete S.gfxCap;
+      delete S.gfxLow;
+    }
+    save();
+    applyQuality();
+    renderCtrls();
+    toast(
+      S.gfx === 'enkel' ? 'Enkel grafikk' : 'Grafikk: auto',
+      S.gfx === 'enkel'
+        ? 'Lavere oppløsning og færre partikler. Kampen går jevnere på svake telefoner.'
+        : 'Full oppløsning. Spillet senker den selv hvis kampen hakker.',
+    );
   } else if (a === 'saveExport') {
     const ta = $('saveCode');
     ta.value = saveCode();

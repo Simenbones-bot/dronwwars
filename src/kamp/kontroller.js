@@ -32,7 +32,7 @@ export function renderCtrls() {
     run = mode === 'run' || mode === 'ending';
   let h = '';
   const sp = `<div class="seg" role="group" aria-label="Fart">${[1, 2, 4].map((v) => `<button data-act="speed" data-v="${v}" aria-pressed="${speed === v}">${v}×</button>`).join('')}</div>`;
-  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div>`;
+  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div><button class="ghost" data-act="gfx" aria-pressed="${S.gfx === 'enkel'}" title="Enkel grafikk tegner slagmarken med lavere oppløsning og færre partikler, så kampen går jevnere på svake telefoner.">Grafikk: ${S.gfx === 'enkel' ? 'enkel' : 'auto'}</button>`;
   if (run) {
     h += `<button class="go alt" data-act="pause" ${mode === 'ending' ? 'disabled' : ''}>${paused ? 'Fortsett' : 'Pause'}</button><div id="cmds"></div>${sp}<button class="ghost" data-act="skip" ${mode === 'ending' ? 'disabled' : ''}><span class="lg">Hopp til resultatet</span><span class="sh">Hopp over</span></button>${extra}`;
     if (RI.label) h += `<p class="muted" style="margin:0">${esc(RI.label)}</p>`;
