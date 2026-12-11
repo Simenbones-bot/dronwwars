@@ -60,6 +60,8 @@ export function fresh() {
     tut: {},
     daily: {},
     syn: {},
+    // Nye spillere låser opp deler gjennom kampanjen (se UNLOCK i deler.js).
+    allParts: false,
   };
 }
 export function newRunObj(best) {
@@ -154,6 +156,8 @@ export function migrate() {
       S.tut.battle = 1;
     }
   }
+  // Lagringer fra før delene ble låst, beholder alle deler.
+  if (S.allParts == null) S.allParts = true;
   if (S.ic === undefined) S.ic = null;
   if (!S.syn) S.syn = {};
   if (!S.run.aug) S.run.aug = {};

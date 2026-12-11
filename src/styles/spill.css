@@ -1386,6 +1386,12 @@ body.dragging * {
   border-color: var(--blue);
   box-shadow: inset 0 0 0 2px var(--blue);
 }
+.part.locked .eff {
+  color: var(--mute);
+}
+.tpl.locked {
+  opacity: 0.5;
+}
 .part[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
@@ -2928,5 +2934,37 @@ body.dragging * {
   }
   .step button {
     min-width: 44px;
+  }
+}
+
+/* Operasjonskortet: sjef, vær og etterretning bak «Detaljer» på mobil. */
+.opmore > summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 0;
+  list-style-position: inside;
+}
+.opmore[open] > summary {
+  margin-bottom: 6px;
+}
+@media (min-width: 701px) {
+  .opmore > summary {
+    display: none;
+  }
+}
+/* Rekruttskolen viser bare neste steg på smale skjermer. */
+@media (max-width: 560px) {
+  .intro .s:not(.next) {
+    display: none;
+  }
+  .intro .schoolhead {
+    flex-wrap: nowrap;
+    margin-bottom: 6px;
+  }
+  .intro .schoolhead .muted {
+    font-size: 13px;
+    line-height: 1.25;
   }
 }
