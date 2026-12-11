@@ -148,7 +148,7 @@ export function actsHtml(r) {
   else
     a += `<button class="${win ? 'ghost' : 'go'}" data-act="retry">${S.op === FREE ? 'Ny fri kamp' : win ? 'Spill igjen' : 'Juster og prøv igjen'}</button>`;
   if (RI.mode === 'daily' && !RI.practice && !RI.replay)
-    a += `<button class="ghost" data-act="share">Kopier resultatet</button>`;
+    a += `<button class="ghost" data-act="share">${navigator.share ? 'Del resultatet' : 'Kopier resultatet'}</button>`;
   if (camp && win && S.op === OPS.length - 1 && !RI.replay)
     a += `<p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Kampanjen er vunnet. Prøv fremstøt.</p>`;
   return a;
