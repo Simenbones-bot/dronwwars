@@ -202,6 +202,22 @@ function drawDrone(u, col, t) {
   ctx.scale(g, g);
   droneShape(ctx, u.m, col, t, u.jam && Math.floor(t * 10 + u.ph * 3) % 2 === 0, u.ammo);
   ctx.restore();
+  // Fiendens droner har et lite, mørkt rutermerke, så lagene kan skilles uten
+  // å se forskjell på blått og rødt (fargeblinde, sterkt sollys).
+  if (u.side === 1) {
+    const r = 5 / K,
+      G = geo(u.m),
+      d = G.arm * g * 0.95;
+    ctx.save();
+    ctx.translate(u.x + d, u.y - d);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = C.ink;
+    ctx.strokeStyle = C.panel;
+    ctx.lineWidth = 0.9 / K;
+    ctx.fillRect(-r / 2, -r / 2, r, r);
+    ctx.strokeRect(-r / 2, -r / 2, r, r);
+    ctx.restore();
+  }
   if (u.jam) {
     ctx.strokeStyle = rgba('ink', 0.55);
     ctx.lineWidth = 0.8 / K;
