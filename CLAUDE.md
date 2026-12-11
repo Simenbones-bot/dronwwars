@@ -1,7 +1,7 @@
 # Dronefabrikken
 
 Et strategispill for mobil og nettleser om dronekrig. Spilleren designer droner i
-et verksted (drar deler og tilleggsdeler på dem), bestiller dem i en fabrikk
+et verksted (starter blankt og drar deler og tilleggsdeler på dem), bestiller dem i en fabrikk
 innenfor budsjett, fabrikktid og brikker, og ser dem kjempe på et topografisk kart.
 Spillet har kampanje, fri kamp, fremstøt, dagens oppdrag, testbane, forskning,
 utmerkelser og etterrapport. All tekst i spillet er på norsk bokmål.
@@ -79,9 +79,11 @@ src/
   grafikk/
     farger.js           Leser farger fra CSS-variabler (lyst og mørkt tema)
     kart.js             Lerretet og det topografiske kartet
-    slagmark.js         Tegner droner, baser, vær og oppstilling
+    drone.js            Tegner droner ovenfra (felles for SVG og lerret, med «malere»)
+    anlegg.js           Tegner baser og bakkeforsvar (felles for SVG og lerret)
+    slagmark.js         Tegner slagmarken: droner, baser, vær og oppstilling
     partikler.js        Eksplosjoner, røyk, sporlys, krater
-    tegninger.js        SVG-tegninger av droner og deler
+    tegninger.js        SVG av droner, deler og forsvar til verksted, fabrikk og rapport
     ikoner.js           Ikoner
   grensesnitt/
     faner.js            Faner, ressurslinje og «tegn alt på nytt»
@@ -112,7 +114,16 @@ tests/
   `grensesnitt/hendelser.js` avgjør hva som skjer. Dra og slipp ligger i
   `verksted/dra.js`. Begge importeres i `main.js` for å registrere lytterne.
 - **Tegning.** `renderAll()` i `grensesnitt/faner.js` tegner grensesnittet på nytt
-  fra `S`. Slagmarken tegnes på et lerret (`grafikk/`).
+  fra `S`. Slagmarken tegnes på et lerret (`grafikk/`). Droner, baser og forsvar
+  tegnes av én felles kode (`grafikk/drone.js`, `grafikk/anlegg.js`) gjennom en
+  «maler» som enten lager SVG-tekst eller tegner på lerretet. Hver del har en fast,
+  realistisk plass på dronen (`partPos`): batteri på toppen, kamera i nesen,
+  antenner bak, last under nesen, ekstra batteri ved siden av hovedbatteriet osv.
+  Maskinvarefargene ligger som CSS-variabler (`--hw`, `--metal`, `--roof` …).
+- **Blanke droner.** Nye design starter uten deler (`blank()` i
+  `lagring/lagring.js`), og det finnes ingen ferdige maler. Et design må ha skrog,
+  motor, sensor, styring og last (`ready()` i `verksted/deler.js`) før det kan
+  bestilles i fabrikken eller kjøres i testbanen. Panser kan stå tomt.
 
 ## Regler for endringer
 
@@ -144,9 +155,6 @@ desktopstørrelse. Skjermbilder kan sendes til eieren.
 
 ## Kjente feil (fra originalen, ikke rettet ennå)
 
-- «Start kampanjen på nytt»: `fresh()` lager ingen `syn`, så `renderSyn()` kaster
-  `TypeError` (`heat`) og resten av knappens handling (rapport, fane, knappetekst)
-  blir ikke utført før siden lastes på nytt.
 - Når reserven sendes inn, viser kamploggen «Ordre: undefined».
 
 ## Publisering (Netlify)

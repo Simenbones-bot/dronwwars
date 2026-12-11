@@ -30,6 +30,15 @@ export function colors() {
     'smoke',
     'shadow',
     'bg',
+    'good',
+    'star',
+    'hw',
+    'hw2',
+    'metal',
+    'prop',
+    'cell',
+    'roof',
+    'conc',
   ].forEach((k) => {
     p.style.color = `var(--${k})`;
     const v = getComputedStyle(p).color;

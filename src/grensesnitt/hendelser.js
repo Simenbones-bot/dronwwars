@@ -45,8 +45,19 @@ import { shareDaily } from '../kampanje/dagens.js';
 import { AUG } from '../kampanje/fremstot.js';
 import { goOp, opKey, renderOp } from '../kampanje/kampanje.js';
 import { renderIntro, tut } from '../kampanje/skole.js';
-import { fresh, HIST, newRunObj, S, save, setHIST, setS, snap, undo } from '../lagring/lagring.js';
-import { stats } from '../verksted/deler.js';
+import {
+  blank,
+  fresh,
+  HIST,
+  newRunObj,
+  S,
+  save,
+  setHIST,
+  setS,
+  snap,
+  undo,
+} from '../lagring/lagring.js';
+import { ready, stats } from '../verksted/deler.js';
 import { benchFleets, renderBench, runBench, setTR, TR } from '../verksted/testbane.js';
 import {
   addOn,
@@ -59,10 +70,7 @@ import {
   renderLib,
   setDelAsk,
   setFLY,
-  setShowTpl,
   setTRAYCAT,
-  showTpl,
-  TPL,
   TRAYCAT,
   unAdd,
   uniqueName,
@@ -86,6 +94,11 @@ document.addEventListener('click', (e) => {
     setTab(t.dataset.v);
     if (t.dataset.v === 'kamp' && mode === 'done') renderEnd();
     if (MQ.matches && !same) window.scrollTo(0, 0);
+  } else if (a === 'edit') {
+    S.sel = i;
+    setDelAsk(-1);
+    setTab('verksted');
+    if (MQ.matches) window.scrollTo(0, 0);
   } else if (a === 'sel') {
     S.sel = i;
     setDelAsk(-1);
@@ -94,23 +107,13 @@ document.addEventListener('click', (e) => {
     renderLib();
     renderEditor();
     renderBench();
-  } else if (a === 'newtpl') {
-    setShowTpl(!showTpl);
-    renderLib();
-  } else if (a === 'tpl') {
+  } else if (a === 'new') {
+    if (S.designs.length >= MAXD) return;
     tut('design');
     snap();
-    const T = TPL[i];
-    S.designs.push({
-      name: freshName(),
-      m: {
-        ...T[2],
-      },
-      order: T[3],
-      count: 0,
-    });
+    S.designs.push(blank(freshName()));
     S.sel = S.designs.length - 1;
-    setShowTpl(false);
+    setTRAYCAT('frame');
     changed();
   } else if (a === 'dup') {
     if (S.designs.length >= MAXD) return;
@@ -150,12 +153,14 @@ document.addEventListener('click', (e) => {
     S.designs[S.sel].order = t.dataset.k;
     changed();
   } else if (a === 'qty') {
+    const d = S.designs[i];
+    if (!ready(d.m)) return;
     tut('order');
     snap();
-    const d = S.designs[i];
     d.count = Math.max(0, Math.min(60, d.count + +t.dataset.v));
     changed();
   } else if (a === 'max') {
+    if (!ready(S.designs[i].m)) return;
     tut('order');
     snap();
     const d = S.designs[i],
@@ -193,7 +198,7 @@ document.addEventListener('click', (e) => {
     tut('test');
     runBench();
   } else if (a === 'twatch') {
-    if (mode === 'run' || mode === 'ending') return;
+    if (mode === 'run' || mode === 'ending' || !ready(S.designs[S.sel].m)) return;
     const f = benchFleets();
     launchBattle(
       clone(f.A),

@@ -14,34 +14,7 @@ export function fresh() {
     op: 0,
     unlocked: 1,
     sel: 0,
-    designs: [
-      {
-        name: 'Hveps',
-        m: {
-          frame: 'lite',
-          motor: 'eco',
-          sensor: 'cam',
-          link: 'radio',
-          armor: 'none',
-          weapon: 'kami',
-        },
-        order: 'attack',
-        count: 9,
-      },
-      {
-        name: 'Falk',
-        m: {
-          frame: 'mid',
-          motor: 'std',
-          sensor: 'th',
-          link: 'radio',
-          armor: 'light',
-          weapon: 'mg',
-        },
-        order: 'hunt',
-        count: 4,
-      },
-    ],
+    designs: [blank('Hveps')],
     defs: {
       point: 0,
       area: 0,
@@ -77,6 +50,19 @@ export function fresh() {
     school: true,
     tut: {},
     daily: {},
+    syn: {},
+  };
+}
+/** Et nytt, tomt design. Spilleren velger alle delene selv. */
+export function blank(name) {
+  return {
+    name,
+    m: {
+      armor: 'none',
+      add: [],
+    },
+    order: 'attack',
+    count: 0,
   };
 }
 export function newRunObj(best) {

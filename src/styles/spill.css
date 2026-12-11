@@ -33,6 +33,14 @@
   --shadow: light-dark(rgba(30, 38, 20, 0.2), rgba(0, 0, 0, 0.45));
   --star: light-dark(#e0951c, #f3b23f);
   --good: light-dark(#23803a, #6cc27f);
+  /* Maskinvare på droner og anlegg: karbon, metall, lyst metall, propeller, batteri, tak og betong */
+  --hw: light-dark(#2b3034, #4a535b);
+  --hw2: light-dark(#5d656c, #7d878f);
+  --metal: light-dark(#c5c9bf, #aab1a7);
+  --prop: light-dark(#23272a, #b9c0b6);
+  --cell: light-dark(#3a463f, #566a5d);
+  --roof: light-dark(#8c9180, #4b5348);
+  --conc: light-dark(#c9cabb, #3d433c);
   --fog: light-dark(rgba(214, 217, 202, 0.9), rgba(18, 22, 18, 0.88));
 }
 * {

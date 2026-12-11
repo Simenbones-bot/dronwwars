@@ -9,8 +9,8 @@ import { run } from '../kamp/simulering.js';
 import { WX } from '../kamp/vaer.js';
 import { bopt, curWx, ENDLESS, enemy, op } from '../kampanje/kampanje.js';
 import { S } from '../lagring/lagring.js';
-import { stats } from './deler.js';
-import { role } from './verksted.js';
+import { ready, stats } from './deler.js';
+import { lack, role } from './verksted.js';
 
 export let TR = null;
 export function setTR(v) {
@@ -18,13 +18,23 @@ export function setTR(v) {
 }
 let testBusy = false;
 export function renderBench() {
-  if (S.test.opp !== 'e' && (S.test.opp === 'd' + S.sel || !S.designs[+S.test.opp.slice(1)]))
+  if (
+    S.test.opp !== 'e' &&
+    (S.test.opp === 'd' + S.sel ||
+      !S.designs[+S.test.opp.slice(1)] ||
+      !ready(S.designs[+S.test.opp.slice(1)].m))
+  )
     S.test.opp = 'e';
-  const d = S.designs[S.sel],
-    T = S.test,
+  const d = S.designs[S.sel];
+  if (!ready(d.m)) {
+    $('bench').innerHTML =
+      `<h2>Testbane</h2><p class="muted" style="margin:0">${esc(d.name)} er ikke ferdig ennå. Velg ${esc(lack(d.m))}, så kan du teste den her.</p>`;
+    return;
+  }
+  const T = S.test,
     opts = S.designs
       .map((x, i) =>
-        i === S.sel
+        i === S.sel || !ready(x.m)
           ? ''
           : `<button class="opt" data-act="topp" data-v="d${i}" aria-pressed="${T.opp === 'd' + i}"><b>${esc(x.name)}</b><small>${role(x.m).split(' · ')[0]}</small></button>`,
       )
@@ -135,7 +145,7 @@ function benchDesc() {
   );
 }
 export function runBench() {
-  if (testBusy) return;
+  if (testBusy || !ready(S.designs[S.sel].m)) return;
   if (S.test.opp !== 'e' && !S.designs[+S.test.opp.slice(1)]) S.test.opp = 'e';
   testBusy = true;
   renderBench();
