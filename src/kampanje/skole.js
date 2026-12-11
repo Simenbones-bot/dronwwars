@@ -3,7 +3,7 @@
  */
 
 import { award } from '../forskning/utmerkelser.js';
-import { $ } from '../grensesnitt/hjelpere.js';
+import { $, TOUCH } from '../grensesnitt/hjelpere.js';
 import { toast } from '../grensesnitt/varsler.js';
 import { S, save } from '../lagring/lagring.js';
 
@@ -29,7 +29,9 @@ const SCHOOL = [
   [
     'cmd',
     'Gi en ordre',
-    'Under kamp: F og klikk på en fiende, T for retrett, A for fullt angrep.',
+    TOUCH
+      ? 'Under kamp: trykk «Prioriter mål» og så på en fiende, eller velg «Trekk tilbake» eller «Fullt angrep».'
+      : 'Under kamp: F og klikk på en fiende, T for retrett, A for fullt angrep.',
     '',
   ],
   ['report', 'Les etterrapporten', 'Se hva som virket, og hva det kostet i kroner.', 'rapport'],

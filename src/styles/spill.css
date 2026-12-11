@@ -1791,6 +1791,12 @@ body.dragging * {
   border-top: 1px solid var(--line);
   padding-top: 14px;
 }
+/* Hurtigtaster er bare nyttige med tastatur. */
+@media (pointer: coarse) {
+  .foot .keys {
+    display: none;
+  }
+}
 .savebox {
   flex-basis: 100%;
 }

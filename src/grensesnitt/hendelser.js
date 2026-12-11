@@ -372,7 +372,9 @@ document.addEventListener('click', (e) => {
       renderAll();
     } else {
       t.dataset.sure = '1';
-      t.textContent = 'Sikker? Klikk igjen for å tilbakestille';
+      t.textContent = TOUCH
+        ? 'Sikker? Trykk igjen for å tilbakestille'
+        : 'Sikker? Klikk igjen for å tilbakestille';
     }
   } else if (a === 'saveExport') {
     const ta = $('saveCode');
@@ -409,7 +411,9 @@ document.addEventListener('click', (e) => {
       toast('Fremgangen er hentet', 'Alt fra koden er lagt inn.');
     } else {
       t.dataset.sure = '1';
-      t.textContent = 'Sikker? Dette erstatter fremgangen her. Trykk igjen';
+      t.textContent = TOUCH
+        ? 'Sikker? Dette erstatter fremgangen her. Trykk igjen'
+        : 'Sikker? Dette erstatter fremgangen her. Klikk igjen';
     }
   } else if (a === 'reset') {
     if (t.dataset.sure) {
@@ -427,7 +431,9 @@ document.addEventListener('click', (e) => {
       delete t.dataset.sure;
     } else {
       t.dataset.sure = '1';
-      t.textContent = 'Sikker? Klikk igjen for å nullstille';
+      t.textContent = TOUCH
+        ? 'Sikker? Trykk igjen for å nullstille'
+        : 'Sikker? Klikk igjen for å nullstille';
     }
   }
 });
