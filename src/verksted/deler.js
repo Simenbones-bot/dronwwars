@@ -1,0 +1,338 @@
+/**
+ * Dronedeler (skrog, motor, sensor, styring, panser, last), tilleggsdeler og
+ * festepunkter, og utregningen av en drones tall (fart, struktur, rekkevidde,
+ * pris, fabrikktid og brikker). Ren logikk uten DOM.
+ */
+
+export const MOD = {
+  frame: {
+    lite: {
+      n: 'Lett',
+      d: 'Lite og vanskelig å treffe, men tåler lite.',
+      hp: 10,
+      w: 1,
+      c: 10,
+      t: 0.5,
+      sz: 0.8,
+      ev: 0.08,
+    },
+    mid: {
+      n: 'Middels',
+      d: 'Allrounder. Tåler en del og bærer mer utstyr.',
+      hp: 28,
+      w: 2.5,
+      c: 35,
+      t: 1.5,
+      sz: 1,
+      ev: 0,
+    },
+    heavy: {
+      n: 'Tung',
+      d: 'Robust plattform. Stort mål som krever kraftig motor.',
+      hp: 65,
+      w: 5,
+      c: 90,
+      t: 3.5,
+      sz: 1.3,
+      ev: -0.06,
+    },
+  },
+  motor: {
+    eco: {
+      n: 'Sparsom',
+      d: 'Billig og lang flytid, men svak. Blir treg med tung last.',
+      th: 3.2,
+      w: 0.5,
+      end: 150,
+      c: 8,
+      t: 0.3,
+    },
+    std: {
+      n: 'Standard',
+      d: 'Balansert fart og flytid.',
+      th: 6.5,
+      w: 1,
+      end: 110,
+      c: 20,
+      t: 0.6,
+    },
+    pow: {
+      n: 'Kraftig',
+      d: 'Høy fart og løfteevne, men kort flytid.',
+      th: 12,
+      w: 1.8,
+      end: 75,
+      c: 45,
+      t: 1,
+    },
+  },
+  sensor: {
+    cam: {
+      n: 'Kamera',
+      d: 'Billig, men kort rekkevidde og middels presisjon.',
+      rng: 95,
+      acc: 0.55,
+      w: 0.2,
+      c: 5,
+      t: 0,
+    },
+    th: {
+      n: 'Termisk',
+      d: 'Ser lenger og treffer bedre.',
+      rng: 130,
+      acc: 0.68,
+      w: 0.4,
+      c: 30,
+      t: 0.5,
+    },
+    radar: {
+      n: 'Radar',
+      d: 'Lang rekkevidde og høy presisjon. Krever én brikke.',
+      rng: 180,
+      acc: 0.78,
+      w: 0.8,
+      c: 70,
+      t: 1,
+      ch: 1,
+    },
+  },
+  link: {
+    radio: {
+      n: 'Radio',
+      d: 'Billig, men mister kontrollen nær fiendens jammere.',
+      c: 5,
+      t: 0,
+    },
+    fiber: {
+      n: 'Fiber',
+      d: 'Kan ikke jammes, men er tregere og kabelen rekker ikke helt frem til fiendens base.',
+      c: 15,
+      t: 0.3,
+      spd: 0.85,
+      leash: 0.8,
+    },
+    auto: {
+      n: 'Autonom',
+      d: 'Kan ikke jammes og treffer litt bedre. Krever én brikke.',
+      c: 60,
+      t: 1,
+      ch: 1,
+      acc: 0.06,
+    },
+  },
+  armor: {
+    none: {
+      n: 'Ingen',
+      d: 'Lettest og billigst.',
+      hp: 0,
+      w: 0,
+      c: 0,
+      t: 0,
+    },
+    light: {
+      n: 'Lett',
+      d: '+15 i struktur.',
+      hp: 15,
+      w: 1,
+      c: 20,
+      t: 0.5,
+    },
+    heavy: {
+      n: 'Tungt',
+      d: '+40 i struktur, men tungt å bære.',
+      hp: 40,
+      w: 3,
+      c: 50,
+      t: 1.2,
+    },
+  },
+  weapon: {
+    kami: {
+      n: 'Kamikaze',
+      d: 'Stuper inn i målet. Stor skade, men bare én gang.',
+      w: 1,
+      c: 15,
+      t: 0.2,
+      gr: 1,
+    },
+    mg: {
+      n: 'Maskinkanon',
+      d: 'Mange små skudd. Treffer både droner og bakkemål.',
+      w: 1.2,
+      c: 30,
+      t: 0.5,
+      gr: 1,
+    },
+    intc: {
+      n: 'Avskjærer',
+      d: 'Fire missiler mot droner. Kan ikke treffe bakkemål. Flyr hjem tom.',
+      w: 1.5,
+      c: 55,
+      t: 0.8,
+    },
+    jam: {
+      n: 'Jammer',
+      d: 'Slår ut radiostyrte fiendedroner rundt seg. Krever én brikke.',
+      w: 1,
+      c: 50,
+      t: 0.8,
+      ch: 1,
+    },
+    scout: {
+      n: 'Speider',
+      d: 'Ser langt og markerer mål, så egne droner treffer bedre.',
+      w: 0.3,
+      c: 20,
+      t: 0.3,
+    },
+    bomb: {
+      n: 'Bomber',
+      d: 'To tunge bomber som knuser luftvern og EK-master. Basen er herdet og tar halv skade. Kan ikke treffe droner, og flyr hjem når lasten er sluppet.',
+      w: 1.6,
+      c: 40,
+      t: 0.6,
+      gr: 1,
+    },
+  },
+};
+export const CATS = [
+  ['frame', 'Skrog'],
+  ['motor', 'Motor'],
+  ['sensor', 'Sensor'],
+  ['link', 'Styring'],
+  ['armor', 'Panser'],
+  ['weapon', 'Last'],
+];
+export const ORDERS = {
+  attack: ['Angrep', 'Går rett mot fiendens base og forsvar.'],
+  hunt: ['Jakt', 'Jakter fiendens droner først.'],
+  guard: ['Vakt', 'Forsvarer egen side av slagmarken.'],
+  support: ['Støtte', 'Følger egne droner.'],
+};
+export function defOrder(wp) {
+  return wp === 'kami' || wp === 'bomb'
+    ? 'attack'
+    : wp === 'mg'
+      ? 'hunt'
+      : wp === 'intc'
+        ? 'guard'
+        : 'support';
+}
+export function canOrder(wp) {
+  return wp === 'kami' || wp === 'mg' || wp === 'intc';
+}
+/* Tilleggsdeler monteres på festepunkter. Antall festepunkter følger skroget. */
+export const ADD = {
+  bat: {
+    n: 'Ekstra batteri',
+    d: '+30 % flytid.',
+    w: 0.5,
+    c: 12,
+    t: 0.2,
+  },
+  rot: {
+    n: 'Ekstra rotorpar',
+    d: '+20 % skyvekraft, altså mer fart.',
+    w: 0.35,
+    c: 22,
+    t: 0.3,
+  },
+  plate: {
+    n: 'Panserplate',
+    d: '+10 struktur, men tung.',
+    w: 1,
+    c: 20,
+    t: 0.3,
+    hp: 10,
+  },
+  opt: {
+    n: 'Zoomoptikk',
+    d: '+15 % sensorrekkevidde.',
+    w: 0.1,
+    c: 16,
+    t: 0.2,
+  },
+  gim: {
+    n: 'Stabilisator',
+    d: '+5 prosentpoeng presisjon.',
+    w: 0.2,
+    c: 28,
+    t: 0.2,
+  },
+  ecm: {
+    n: 'Antistøyantenne',
+    d: 'Radiostyring jammes bare på halvt så langt hold.',
+    w: 0.2,
+    c: 15,
+    t: 0.2,
+  },
+};
+export const SLOTS = {
+  lite: 2,
+  mid: 3,
+  heavy: 4,
+};
+/* Hver tilleggsdel kan monteres høyst to ganger. */
+export const addsOf = (m) => {
+  const c = {};
+  return (Array.isArray(m.add) ? m.add : [])
+    .filter((k) => ADD[k] && (c[k] = (c[k] || 0) + 1) <= 2)
+    .slice(0, SLOTS[m.frame] || 0);
+};
+export function stats(m) {
+  const f = MOD.frame[m.frame],
+    mo = MOD.motor[m.motor],
+    s = MOD.sensor[m.sensor],
+    l = MOD.link[m.link],
+    a = MOD.armor[m.armor],
+    w = MOD.weapon[m.weapon];
+  const P = [f, mo, s, l, a, w],
+    ad = addsOf(m),
+    na = (k) => ad.filter((x) => x === k).length;
+  const weight = f.w + mo.w + s.w + a.w + w.w + ad.reduce((t, k) => t + ADD[k].w, 0);
+  let speed = Math.max(12, Math.min(165, (55 * mo.th * (1 + 0.2 * na('rot'))) / weight));
+  if (l.spd) speed *= l.spd;
+  const hp = f.hp + a.hp + (ADD.plate.hp || 12) * na('plate');
+  const rng = Math.round(s.rng * (m.weapon === 'scout' ? 1.5 : 1) * (1 + 0.15 * na('opt')));
+  const acc = Math.min(0.92, s.acc + (l.acc || 0) + 0.05 * na('gim'));
+  const ev = Math.max(0, Math.min(0.4, 0.04 + speed / 600 + f.ev));
+  const end = Math.round(
+    mo.end * Math.max(0.6, Math.min(1.25, 1.35 - weight / 12)) * (1 + 0.3 * na('bat')),
+  );
+  let cost = 0,
+    time = 0,
+    chips = 0;
+  P.forEach((p) => {
+    cost += p.c;
+    time += p.t;
+    chips += p.ch || 0;
+  });
+  ad.forEach((k) => {
+    cost += ADD[k].c;
+    time += ADD[k].t;
+  });
+  return {
+    ...(na('ecm')
+      ? {
+          ecm: Math.max(0.35, 1 - 0.5 * na('ecm')),
+        }
+      : {}),
+    hp,
+    speed: Math.round(speed),
+    rng,
+    acc,
+    ev,
+    end,
+    cost,
+    gun: m.weapon === 'mg' ? (m.frame === 'heavy' ? 6 : m.frame === 'lite' ? 3 : 4) : 0,
+    time: Math.round(time * 10) / 10,
+    chips,
+    weight: Math.round(weight * 10) / 10,
+    sz: f.sz,
+    ...(m.weapon === 'bomb'
+      ? {
+          ammo: 2,
+        }
+      : {}),
+  };
+}

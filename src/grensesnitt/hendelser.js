@@ -1,0 +1,459 @@
+/**
+ * Alle klikk, taster og pekerhendelser. Knapper bruker data-act, og én felles
+ * lytter på document avgjør hva som skal skje.
+ */
+
+import {
+  check,
+  limits,
+  maxFit,
+  renderFabSide,
+  renderForce,
+  renderOrders,
+} from '../fabrikk/fabrikk.js';
+import { discover, points, renderSyn, UPG } from '../forskning/forskning.js';
+import { award } from '../forskning/utmerkelser.js';
+import { draw } from '../grafikk/slagmark.js';
+import { renderAll, renderNav, renderWork, setTab } from './faner.js';
+import { $, clone, MQ, TOUCH } from './hjelpere.js';
+import { audioInit } from './lyd.js';
+import { toast } from './varsler.js';
+import { hover, pickAt, renderTip, setHover } from './verktoytips.js';
+import {
+  B,
+  hud,
+  issue,
+  launchBattle,
+  mode,
+  paused,
+  pickMode,
+  PICKTXT,
+  replay,
+  RI,
+  sendRes,
+  setPaused,
+  setPick,
+  setSpeed,
+  skip,
+  speed,
+  startBattle,
+  toRest,
+} from '../kamp/kamp.js';
+import { renderCtrls, renderEnd, wargame } from '../kamp/kontroller.js';
+import { renderReport } from '../kamp/rapport.js';
+import { shareDaily } from '../kampanje/dagens.js';
+import { AUG } from '../kampanje/fremstot.js';
+import { goOp, opKey, renderOp } from '../kampanje/kampanje.js';
+import { renderIntro, tut } from '../kampanje/skole.js';
+import { fresh, HIST, newRunObj, S, save, setHIST, setS, snap, undo } from '../lagring/lagring.js';
+import { stats } from '../verksted/deler.js';
+import { benchFleets, renderBench, runBench, setTR, TR } from '../verksted/testbane.js';
+import {
+  addOn,
+  delAsk,
+  equip,
+  FLY,
+  freshName,
+  MAXD,
+  renderEditor,
+  renderLib,
+  setDelAsk,
+  setFLY,
+  setShowTpl,
+  setTRAYCAT,
+  showTpl,
+  TPL,
+  TRAYCAT,
+  unAdd,
+  uniqueName,
+} from '../verksted/verksted.js';
+
+export function changed() {
+  S.wgRes = null;
+  setDelAsk(-1);
+  discover();
+  save();
+  renderWork();
+  renderSyn();
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  if (!t || t.disabled) return;
+  const a = t.dataset.act,
+    i = +t.dataset.i;
+  if (a === 'tab') {
+    const same = S.tab === t.dataset.v;
+    setTab(t.dataset.v);
+    if (t.dataset.v === 'kamp' && mode === 'done') renderEnd();
+    if (MQ.matches && !same) window.scrollTo(0, 0);
+  } else if (a === 'sel') {
+    S.sel = i;
+    setDelAsk(-1);
+    if (S.cmp === i) S.cmp = -1;
+    save();
+    renderLib();
+    renderEditor();
+    renderBench();
+  } else if (a === 'newtpl') {
+    setShowTpl(!showTpl);
+    renderLib();
+  } else if (a === 'tpl') {
+    tut('design');
+    snap();
+    const T = TPL[i];
+    S.designs.push({
+      name: freshName(),
+      m: {
+        ...T[2],
+      },
+      order: T[3],
+      count: 0,
+    });
+    S.sel = S.designs.length - 1;
+    setShowTpl(false);
+    changed();
+  } else if (a === 'dup') {
+    if (S.designs.length >= MAXD) return;
+    snap();
+    const d = S.designs[S.sel],
+      c = clone(d);
+    c.name = uniqueName(d.name);
+    c.count = 0;
+    delete c.rec;
+    S.designs.splice(S.sel + 1, 0, c);
+    S.cmp = S.sel;
+    S.sel = S.sel + 1;
+    changed();
+  } else if (a === 'delask') {
+    setDelAsk(S.sel);
+    renderEditor();
+  } else if (a === 'del') {
+    snap();
+    S.designs.splice(S.sel, 1);
+    if (S.cmp === S.sel) S.cmp = -1;
+    else if (S.cmp > S.sel) S.cmp--;
+    S.sel = Math.max(0, S.sel - 1);
+    if (S.test.opp !== 'e') S.test.opp = 'e';
+    changed();
+  } else if (a === 'undo') undo();
+  else if (a === 'mod') equip(t.dataset.c, t.dataset.k);
+  else if (a === 'addon') addOn(t.dataset.k);
+  else if (a === 'unadd') unAdd(+t.dataset.i);
+  else if (a === 'tcat') {
+    setTRAYCAT(t.dataset.c);
+    renderEditor();
+  } else if (a === 'fly') {
+    setFLY(!FLY);
+    renderEditor();
+  } else if (a === 'order') {
+    snap();
+    S.designs[S.sel].order = t.dataset.k;
+    changed();
+  } else if (a === 'qty') {
+    tut('order');
+    snap();
+    const d = S.designs[i];
+    d.count = Math.max(0, Math.min(60, d.count + +t.dataset.v));
+    changed();
+  } else if (a === 'max') {
+    tut('order');
+    snap();
+    const d = S.designs[i],
+      o = limits();
+    d.count = 0;
+    const c = check().t;
+    d.count = Math.min(
+      60,
+      maxFit(stats(d.m), {
+        c: o.budget - c.credits,
+        h: o.hours - c.hours,
+        ch: o.chips - c.chips,
+      }),
+    );
+    changed();
+  } else if (a === 'clear') {
+    snap();
+    S.designs.forEach((d) => (d.count = 0));
+    for (const k in S.defs) S.defs[k] = 0;
+    changed();
+  } else if (a === 'def') {
+    snap();
+    const k = t.dataset.k;
+    S.defs[k] = Math.max(0, Math.min(2, S.defs[k] + +t.dataset.v));
+    changed();
+  } else if (a === 'topp') {
+    S.test.opp = t.dataset.v;
+    save();
+    renderBench();
+  } else if (a === 'tbud') {
+    S.test.bud = +t.dataset.v;
+    save();
+    renderBench();
+  } else if (a === 'trun') {
+    tut('test');
+    runBench();
+  } else if (a === 'twatch') {
+    if (mode === 'run' || mode === 'ending') return;
+    const f = benchFleets();
+    launchBattle(
+      clone(f.A),
+      clone(f.E),
+      (Date.now() % 100000) + 7,
+      {
+        practice: true,
+        label: 'Testbane: ' + f.label,
+        mode: 'practice',
+      },
+      f.opt,
+    );
+  } else if (a === 'start') {
+    if (S.tab !== 'kamp') setTab('kamp');
+    startBattle();
+  } else if (a === 'pause') {
+    setPaused(!paused);
+    renderCtrls();
+    hud();
+  } else if (a === 'speed') {
+    setSpeed(+t.dataset.v);
+    renderCtrls();
+  } else if (a === 'skip') skip();
+  else if (a === 'wg') {
+    tut('test');
+    wargame();
+  } else if (a === 'sound') {
+    S.sound = !S.sound;
+    save();
+    if (S.sound) audioInit();
+    renderCtrls();
+  } else if (a === 'fs') {
+    const f = $('field');
+    try {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (f.requestFullscreen) f.requestFullscreen().catch(() => {});
+    } catch (err) {}
+  } else if (a === 'intro') {
+    S.intro = false;
+    S.school = false;
+    save();
+    renderIntro();
+  } else if (a === 'share') shareDaily();
+  else if (a === 'next') goOp(S.op + 1);
+  else if (a === 'retry') {
+    toRest();
+    S.wgRes = null;
+    renderAll();
+    setTab('kamp');
+  } else if (a === 'replay') {
+    if (replay && mode !== 'run' && mode !== 'ending')
+      launchBattle(clone(replay.F), clone(replay.E), replay.seed, clone(replay.info), {
+        ...clone(replay.opt),
+        cmds: clone(replay.cmds || []),
+      });
+  } else if (a === 'op') goOp(i);
+  else if (a === 'ffoe') {
+    S.free.foe = i;
+    S.wgRes = null;
+    setTR(null);
+    save();
+    renderOp();
+    renderCtrls();
+    renderBench();
+    if (!B) draw();
+  } else if (a === 'fsize') {
+    S.free.size = i;
+    S.wgRes = null;
+    setTR(null);
+    save();
+    renderOp();
+    renderNav();
+    renderOrders();
+    renderFabSide();
+    renderCtrls();
+    renderBench();
+    if (!B) draw();
+  } else if (a === 'cmd') {
+    const k = t.dataset.k;
+    if (k === 'focus') setPick(!pickMode);
+    else issue(k);
+  } else if (a === 'sendres') sendRes();
+  else if (a === 'rsv') {
+    snap();
+    const d = S.designs[i];
+    d.reserve = !d.reserve;
+    changed();
+  } else if (a === 'aug') {
+    const id = t.dataset.v;
+    if (!S.run.offer || !S.run.offer.includes(id)) return;
+    S.run.aug = S.run.aug || {};
+    S.run.aug[id] = (S.run.aug[id] || 0) + 1;
+    S.run.offer = null;
+    S.run.enemy = null;
+    const x = AUG.find((y) => y.id === id);
+    toast('Forsterkning: ' + x.n, x.d);
+    if (Object.values(S.run.aug).reduce((p, q) => p + q, 0) >= 5) award('aug5');
+    save();
+    renderAll();
+  } else if (a === 'intel') {
+    if (mode === 'run' || mode === 'ending') return;
+    S.ic = {
+      key: opKey(),
+    };
+    S.wgRes = null;
+    save();
+    renderAll();
+  } else if (a === 'diff') {
+    S.diff = +t.dataset.v;
+    S.wgRes = null;
+    setTR(null);
+    save();
+    renderAll();
+  } else if (a === 'fwx') {
+    S.free.wx = t.dataset.v;
+    S.wgRes = null;
+    setTR(null);
+    save();
+    renderAll();
+  } else if (a === 'newrun') {
+    if (mode === 'run' || mode === 'ending') return;
+    S.run = newRunObj(S.run.best);
+    S.wg = 3;
+    S.wgRes = null;
+    setTR(null);
+    toRest();
+    save();
+    renderAll();
+    renderReport();
+    setTab('kamp');
+  } else if (a === 'upg') {
+    const u = UPG.find((x) => x.id === t.dataset.v);
+    if (u && !S.up[u.id] && points().free >= u.c) {
+      S.up[u.id] = 1;
+      S.wgRes = null;
+      setTR(null);
+      save();
+      toast('Forsket: ' + u.n, u.d);
+      renderAll();
+    }
+  } else if (a === 'respec') {
+    if (t.dataset.sure) {
+      S.up = {};
+      S.wgRes = null;
+      setTR(null);
+      save();
+      renderAll();
+    } else {
+      t.dataset.sure = '1';
+      t.textContent = 'Sikker? Klikk igjen for å tilbakestille';
+    }
+  } else if (a === 'reset') {
+    if (t.dataset.sure) {
+      const snd = S.sound;
+      setS(fresh());
+      S.sound = snd;
+      setHIST([]);
+      setTR(null);
+      toRest();
+      save();
+      renderAll();
+      renderReport();
+      setTab('kamp');
+      t.textContent = 'Start kampanjen på nytt';
+      delete t.dataset.sure;
+    } else {
+      t.dataset.sure = '1';
+      t.textContent = 'Sikker? Klikk igjen for å nullstille';
+    }
+  }
+});
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'cmp') {
+    S.cmp = +e.target.value;
+    save();
+    renderEditor();
+  }
+});
+let nameSnap = false;
+document.addEventListener('focusin', (e) => {
+  if (e.target.id === 'dname') nameSnap = false;
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'dname') {
+    if (!nameSnap) {
+      snap();
+      nameSnap = true;
+    }
+    S.designs[S.sel].name = e.target.value.slice(0, 16) || 'Uten navn';
+    save();
+    renderLib();
+    renderOrders();
+    renderForce();
+    renderBench();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && S.tab !== 'kamp') {
+    e.preventDefault();
+    undo();
+    return;
+  }
+  if (S.tab !== 'kamp' || mode !== 'run' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === ' ') {
+    e.preventDefault();
+    setPaused(!paused);
+    renderCtrls();
+    hud();
+  } else if (e.key === '1' || e.key === '2' || e.key === '4') {
+    setSpeed(+e.key);
+    renderCtrls();
+  } else if (e.key === 'f' || e.key === 'F') {
+    if (!RI.replay) setPick(!pickMode);
+  } else if (e.key === 't' || e.key === 'T') issue('regroup');
+  else if (e.key === 'r' || e.key === 'R') sendRes();
+  else if (e.key === 'a' || e.key === 'A') issue('charge');
+  else if (e.key === 'Escape' && pickMode) setPick(false);
+});
+const fieldEl = $('field');
+fieldEl.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') {
+    setHover(pickAt(e, pickMode));
+    if (paused || mode !== 'run') {
+      draw();
+      renderTip();
+    }
+  }
+});
+fieldEl.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.endcard')) return;
+  if (pickMode && B && mode === 'run') {
+    const u = pickAt(e, true);
+    if (u) issue('focus', u.id);
+    else {
+      const h = $('pickhint');
+      h.textContent = TOUCH
+        ? 'Ingen fiende der. Trykk nærmere et fiendtlig mål.'
+        : 'Ingen fiende der. Klikk nærmere et fiendtlig mål.';
+      setTimeout(() => {
+        h.textContent = PICKTXT;
+      }, 1600);
+    }
+    return;
+  }
+  setHover(pickAt(e));
+  if (paused || mode !== 'run') {
+    draw();
+    renderTip();
+  }
+});
+fieldEl.addEventListener('pointerleave', (e) => {
+  if (e.pointerType === 'mouse') {
+    setHover(null);
+    renderTip();
+    if (paused) draw();
+  }
+});
+addEventListener('hashchange', () => {
+  const h = location.hash.slice(1);
+  if (h && h !== S.tab) setTab(h, false);
+});

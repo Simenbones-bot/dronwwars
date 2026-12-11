@@ -1,0 +1,197 @@
+/**
+ * Kontrollpanelet ved kartet (start, pause, fart, ordrer, krigsspill) og
+ * sluttkortet over kartet.
+ */
+
+import { check, fleet } from '../fabrikk/fabrikk.js';
+import { $, clone, esc, MQ, TOUCH } from '../grensesnitt/hjelpere.js';
+import {
+  B,
+  cmdKey,
+  cmdLeft,
+  cmdNext,
+  COACH,
+  mode,
+  paused,
+  pickMode,
+  PICKTXT,
+  RI,
+  setCmdKey,
+  speed,
+  starsFor,
+} from './kamp.js';
+import { run } from './simulering.js';
+import { augButtons } from '../kampanje/fremstot.js';
+import { bopt, cmdMax, DAILY, DIFF, ENDLESS, enemy, FREE, op } from '../kampanje/kampanje.js';
+import { OPS } from '../kampanje/operasjoner.js';
+import { S, save } from '../lagring/lagring.js';
+
+let wgBusy = false;
+export function renderCtrls() {
+  const c = check(),
+    run = mode === 'run' || mode === 'ending';
+  let h = '';
+  const sp = `<div class="seg" role="group" aria-label="Fart">${[1, 2, 4].map((v) => `<button data-act="speed" data-v="${v}" aria-pressed="${speed === v}">${v}×</button>`).join('')}</div>`;
+  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div>`;
+  if (run) {
+    h += `<button class="go alt" data-act="pause" ${mode === 'ending' ? 'disabled' : ''}>${paused ? 'Fortsett' : 'Pause'}</button><div id="cmds"></div>${sp}<button class="ghost" data-act="skip" ${mode === 'ending' ? 'disabled' : ''}><span class="lg">Hopp til resultatet</span><span class="sh">Hopp over</span></button>${extra}`;
+    if (RI.label) h += `<p class="muted" style="margin:0">${esc(RI.label)}</p>`;
+  } else {
+    if (S.op === ENDLESS && S.run.over)
+      h += `<p style="margin:0"><b>Fremstøtet er over.</b> Du klarte ${S.run.round - 1} ${S.run.round - 1 === 1 ? 'runde' : 'runder'}. Rekord: ${S.run.best}.</p><button class="go" data-act="newrun">Nytt fremstøt</button>`;
+    else if (S.op === ENDLESS && S.run.offer)
+      h += `<p style="margin:0;color:var(--blue);font-weight:600">Velg en forsterkning i operasjonskortet før neste runde.</p>`;
+    else {
+      h += `<button class="go" data-act="start" ${c.ok ? '' : 'disabled'}>${mode === 'done' ? 'Ny kamp' : 'Start kamp'}</button>`;
+      if (!c.ok)
+        h += `<p class="warn" style="margin:0">${c.rv ? 'Dagens regel: ' + esc(c.rv) : c.t.drones ? 'Styrken er over grensene. Juster i fabrikken.' : 'Fabrikken har ingen droner i ordre.'}</p>`;
+    }
+    h += sp + extra;
+    if (S.op !== FREE && S.op !== DAILY)
+      h += `<div><span class="muted">Vanskelighetsgrad</span><div class="seg" style="margin-top:4px">${DIFF.map((n, i) => `<button data-act="diff" data-v="${i}" aria-pressed="${S.diff === i}">${n}</button>`).join('')}</div></div>`;
+    h += `<button class="ghost" data-act="wg" ${(S.op === FREE || S.wg > 0) && c.ok && !wgBusy ? '' : 'disabled'}>Krigsspill: simuler 20 kamper (${S.op === FREE ? 'ubegrenset' : S.wg + ' igjen'})</button>`;
+    if (wgBusy) h += `<p class="wg" id="wgp">Simulerer …</p>`;
+    else if (S.wgRes)
+      h += `<p class="wg"><b>${S.wgRes.w} av ${S.wgRes.n}</b> seire, ${S.wgRes.d} uavgjort. ${S.wgRes.note}</p>`;
+    else
+      h += `<p class="muted" style="margin:0">Krigsspill tester oppsettet mot den forventede trusselen uten å bruke opp styrken. I kamp har du ${cmdMax()} ordrer.</p>`;
+  }
+  $('ctrls').innerHTML = h;
+  setCmdKey('');
+  if (run) renderCmds();
+}
+export function renderCmds() {
+  const el = $('cmds');
+  if (!el || !B) return;
+  const max = RI.cmax || cmdMax(),
+    cd = Math.max(0, cmdNext - B.t),
+    off = !!RI.replay || mode !== 'run';
+  const C0 = B.cmd[0],
+    act = {
+      focus: pickMode || (C0.fo && C0.fu > B.t),
+      regroup: C0.reg > B.t,
+      charge: C0.chg > B.t,
+    };
+  const rq = B.rq[0].length,
+    auto = Math.max(0, Math.ceil(B.autoRes - B.t));
+  const hint = MQ.matches && mode === 'run' ? (pickMode ? PICKTXT : COACH) : '',
+    key = JSON.stringify([cmdLeft, Math.ceil(cd), act, off, max, rq, rq ? auto : 0, hint]);
+  if (key === cmdKey) return;
+  setCmdKey(key);
+  const b = (k, lbl, hk) =>
+    `<button data-act="cmd" data-k="${k}" aria-pressed="${!!act[k]}" ${off || ((k !== 'focus' || !pickMode) && (cmdLeft <= 0 || cd > 0)) ? 'disabled' : ''}>${lbl}${TOUCH ? '' : `<small>${hk}</small>`}</button>`;
+  el.innerHTML =
+    `<div class="cmds">${b('focus', 'Prioriter mål', 'tast F')}${b('regroup', 'Trekk tilbake', 'tast T')}${b('charge', 'Fullt angrep', 'tast A')}</div><p class="muted${hint ? ' tipline' : ''}" style="margin:6px 0 0;font-size:13px">${hint ? esc(hint) : RI.replay ? 'Ordrene spilles av slik du ga dem.' : `Ordrer igjen: ${cmdLeft} av ${max}${cd > 0 && cmdLeft > 0 ? ` · klar om ${Math.ceil(cd)} s` : ''}. Virker også på pause.`}</p>` +
+    (RI.hadRes
+      ? rq
+        ? `<button class="resbtn" data-act="sendres" ${off ? 'disabled' : ''}>Send reserven: ${rq} droner${TOUCH ? '' : ' · tast R'}<br><small class="muted" style="font-weight:400">Går automatisk om ${auto} s</small></button>`
+        : `<p class="muted" style="margin:6px 0 0;font-size:13px">Reserven er sendt.</p>`
+      : '');
+}
+export function renderEnd() {
+  const el = $('endcard');
+  if (mode !== 'done' || !B || !B.res) {
+    el.hidden = true;
+    return;
+  }
+  const r = B.res,
+    win = r.winner === 0,
+    camp = !RI.practice && (RI.mode === 'camp' || RI.mode === 'daily'),
+    st = starsFor(r);
+  let t = win ? ['Seier', 'win'] : r.winner === 1 ? ['Tap', 'loss'] : ['Uavgjort', ''],
+    sub = RI.practice
+      ? RI.label
+      : RI.replay
+        ? 'Reprise'
+        : RI.mode === 'endless'
+          ? 'Fremstøt · runde ' + RI.round
+          : op().n,
+    main = '';
+  if (RI.mode === 'endless' && !RI.practice && !RI.replay) {
+    if (win) {
+      t = ['Runde ' + RI.round + ' klar', 'win'];
+      main =
+        S.run.offer && S.run.offer.length && S.run.round === RI.round + 1
+          ? ''
+          : `<button class="ghost" data-act="retry">Neste runde</button>`;
+    } else {
+      t = ['Fremstøtet er over', 'loss'];
+      sub = `Du klarte ${RI.round - 1} ${RI.round - 1 === 1 ? 'runde' : 'runder'}. Rekord: ${S.run.best}.`;
+      main = `<button class="ghost" data-act="newrun">Nytt fremstøt</button>`;
+    }
+  } else if (RI.practice) main = `<button class="ghost" data-act="retry">Tilbake</button>`;
+  else if (camp && win && S.op < OPS.length - 1 && !RI.replay)
+    main = `<button class="ghost" data-act="next">Neste operasjon</button>`;
+  else
+    main = `<button class="ghost" data-act="retry">${win ? 'Spill igjen' : 'Prøv igjen'}</button>`;
+  const cq = RI.q && !RI.practice ? (win ? RI.q[2] : r.winner === 1 ? RI.q[1] : '') : '',
+    offer =
+      RI.mode === 'endless' && win && !RI.replay && S.run.offer && S.run.round === RI.round + 1;
+  el.innerHTML = `<p class="opno" style="margin:0">${esc(sub)}</p><h2 class="${t[1]}">${esc(t[0])}</h2>${camp && win ? `<div class="stars">${'<i>★</i>'.repeat(st)}${'★'.repeat(3 - st)}</div>` : ''}${cq ? `<p class="quote">${esc(RI.cmdr)}: «${esc(cq)}»</p>` : ''}
+ ${offer ? `<p style="margin:8px 0 0"><b>Velg en forsterkning.</b> <span class="muted">Detaljer i panelet.</span></p>${augButtons()}<p class="augnote muted">Velg forsterkningen i panelet under kartet.</p>` : ''}<div class="acts"><button class="go" data-act="tab" data-v="rapport" style="font-size:18px;padding:8px 16px;min-height:42px">Se etterrapport</button>${main}</div>`;
+  el.hidden = false;
+}
+export function actsHtml(r) {
+  const win = r.winner === 0,
+    camp = !RI.practice && RI.mode === 'camp';
+  let a = '';
+  if (RI.practice) a += `<button class="go" data-act="retry">Tilbake til kampen</button>`;
+  else if (RI.mode === 'endless' && !RI.replay)
+    a += S.run.over
+      ? `<button class="go" data-act="newrun">Nytt fremstøt</button>`
+      : S.run.offer
+        ? `<button class="go" data-act="tab" data-v="kamp">Velg forsterkning</button>`
+        : `<button class="go" data-act="retry">Neste runde</button>`;
+  else if (camp && win && S.op < OPS.length - 1 && !RI.replay)
+    a += `<button class="go" data-act="next">Neste operasjon</button><button class="ghost" data-act="retry">Spill igjen</button>`;
+  else
+    a += `<button class="${win ? 'ghost' : 'go'}" data-act="retry">${S.op === FREE ? 'Ny fri kamp' : win ? 'Spill igjen' : 'Juster og prøv igjen'}</button>`;
+  if (RI.mode === 'daily' && !RI.practice && !RI.replay)
+    a += `<button class="ghost" data-act="share">Kopier resultatet</button>`;
+  if (camp && win && S.op === OPS.length - 1 && !RI.replay)
+    a += `<p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Kampanjen er vunnet. Prøv fremstøt.</p>`;
+  return a;
+}
+
+export function wargame() {
+  const free = S.op === FREE;
+  if (wgBusy || (!free && S.wg <= 0) || !check().ok) return;
+  wgBusy = true;
+  if (!free) S.wg--;
+  save();
+  renderCtrls();
+  const F = fleet(),
+    E = enemy().fleet,
+    N = 20;
+  let i = 0,
+    w = 0,
+    d = 0;
+  const tick = () => {
+    for (let k = 0; k < 2 && i < N; k++, i++) {
+      const r = run(F, clone(E), 9001 + i * 131 + S.wg * 7, bopt()).res;
+      if (r.winner === 0) w++;
+      else if (r.winner === null) d++;
+    }
+    const p = $('wgp');
+    if (p) p.textContent = `Simulerer ${i} av ${N} …`;
+    if (i < N) setTimeout(tick, 0);
+    else {
+      wgBusy = false;
+      const pc = w / N;
+      S.wgRes = {
+        w,
+        d,
+        n: N,
+        note:
+          pc >= 0.75
+            ? 'Oppsettet ser solid ut.'
+            : pc >= 0.45
+              ? 'Jevnt. Små endringer kan vippe det.'
+              : 'Dette oppsettet taper oftest. Tenk nytt.',
+      };
+      save();
+      renderCtrls();
+    }
+  };
+  setTimeout(tick, 20);
+}

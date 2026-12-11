@@ -1,0 +1,230 @@
+/**
+ * Etterrapporten: lærdom, styrke over tid og tabellen over alle enheter.
+ */
+
+import { DEF } from '../fabrikk/forsvar.js';
+import { defSVG, droneSVG } from '../grafikk/tegninger.js';
+import { $, esc, fmt, mmss } from '../grensesnitt/hjelpere.js';
+import { B, RI, starsFor } from './kamp.js';
+import { actsHtml } from './kontroller.js';
+import { WX } from './vaer.js';
+import { op } from '../kampanje/kampanje.js';
+import { role } from '../verksted/verksted.js';
+
+function lessons() {
+  const me = B.st[0],
+    foe = B.st[1],
+    L = [],
+    F = B.fleets[0];
+  const jam = me.designs.reduce((a, d) => a + d.jam, 0);
+  if (jam > 8)
+    L.push(
+      `Radiostyrte droner var jammet i til sammen ${Math.round(jam)} sekunder. Fiber eller autonom styring tåler jamming, men koster mer.`,
+    );
+  const bat = me.designs.reduce((a, d) => a + d.bat, 0);
+  if (bat)
+    L.push(
+      `${bat} droner gikk tom for batteri. Tunge design med svak motor har kort flytid. Logistikk teller.`,
+    );
+  if (foe.defs.area.kills >= 4)
+    L.push(
+      `Fiendens områdeluftvern tok ${foe.defs.area.kills} droner. Tette svermer er sårbare for sprengladninger.`,
+    );
+  if (foe.defs.point.kills >= 4)
+    L.push(
+      `Punktforsvaret tok ${foe.defs.point.kills} droner. Det sliter når mange kommer samtidig, men vinner mot få.`,
+    );
+  if (
+    F.designs.some((d) => d.m.link === 'fiber' && d.m.weapon === 'kami' && d.order !== 'hunt') &&
+    B.base[1].hp >= B.base[1].maxhp * 0.97
+  )
+    L.push(
+      'Fiberkablene rekker ikke frem til fiendens base. Fiberdroner egner seg mot fremskutte mål og forsvar.',
+    );
+  const bmb = me.designs.filter((d, i) => F.designs[i].m.weapon === 'bomb' && d.built >= 2);
+  if (bmb.length && bmb.every((d) => !d.dmg))
+    L.push(
+      'Bombeflyene nådde aldri frem til målene. Mett luftvernet med billige kamikaze først, eller gi dem fiberstyring mot EK-master.',
+    );
+  const eb = B.ev.filter(
+    (e) => e.k === 'kill' && e.s === 1 && e.aw === 'bomb' && e.vk === 'def',
+  ).length;
+  if (eb)
+    L.push(
+      `Fiendens bombefly slo ut ${eb} av forsvarsverkene dine. Jaktdroner og avskjærere tar dem før de når frem.`,
+    );
+  const ml = B.res.lostValue[0],
+    fl = B.res.lostValue[1];
+  if (ml > fl * 1.8 && fl > 0)
+    L.push(
+      `Du brukte ${(ml / fl).toFixed(1).replace('.', ',')} kr for hver krone fienden tapte. Dyrt tap for så lite effekt.`,
+    );
+  else if (fl > ml * 1.8 && ml > 0)
+    L.push(
+      `Fienden tapte ${(fl / ml).toFixed(1).replace('.', ',')} kr for hver krone du tapte. God kostnadsbalanse.`,
+    );
+  const eff = me.designs
+    .filter((d) => d.built && d.kills)
+    .map((d) => ({
+      n: d.name,
+      v: (d.cost * (d.lost + d.used)) / d.kills,
+      k: d.kills,
+    }))
+    .sort((a, b) => a.v - b.v)[0];
+  if (eff)
+    L.push(
+      eff.v === 0
+        ? `${eff.n} ødela ${eff.k} mål uten å tape en eneste drone.`
+        : `Mest kostnadseffektiv: ${eff.n}, med ${fmt(eff.v)} kr i tap per ødelagt mål.`,
+    );
+  const idle = me.designs.filter((d) => d.built >= 2 && !d.kills && !d.dmg);
+  if (idle.length)
+    L.push(
+      `${idle.map((d) => d.name).join(' og ')} gjorde ingen skade. Se på ordre, sensor og styring.`,
+    );
+  if (!L.length) L.push('Jevn kamp. Se tabellen for hvilke design som bar seieren.');
+  return L.slice(0, 5);
+}
+function finding() {
+  const T = B.trace;
+  if (T.length < 2) return 'Styrke over tid';
+  const lead = (v) => (v[0] > v[1] * 1.05 ? 0 : v[1] > v[0] * 1.05 ? 1 : -1);
+  const end = lead(T[T.length - 1].v);
+  let cross = null;
+  for (let i = 1; i < T.length; i++) {
+    const a = lead(T[i - 1].v),
+      b = lead(T[i].v);
+    if (b !== -1 && b !== a)
+      cross = {
+        t: T[i].t,
+        s: b,
+      };
+  }
+  const who = (s) => (s ? 'Fienden' : 'Du');
+  if (end === -1) return 'Styrkene var jevne til slutt';
+  if (!cross || cross.t < 3) return `${who(end)} hadde overtaket hele kampen`;
+  return `${who(end)} tok overtaket etter ${mmss(cross.t)}`;
+}
+export function renderReport() {
+  if (!B || !B.res) {
+    $('reportCard').innerHTML =
+      `<div class="empty"><h2>Ingen kamp ennå</h2><p class="muted">Etterrapporten kommer her når du har kjempet en kamp.</p><button class="go" data-act="tab" data-v="kamp" style="width:auto;padding:10px 24px">Til kampen</button></div>`;
+    return;
+  }
+  const r = B.res,
+    me = B.st[0],
+    foe = B.st[1],
+    o = op(),
+    camp = !RI.practice && RI.mode === 'camp';
+  const t = r.winner === 0 ? ['Seier', 'win'] : r.winner === 1 ? ['Tap', 'loss'] : ['Uavgjort', ''];
+  const how =
+    r.how === 'base'
+      ? r.winner === 0
+        ? 'Fiendens base er ødelagt.'
+        : 'Basen din er ødelagt.'
+      : r.how === 'skade'
+        ? 'Avgjort på skade mot basene.'
+        : r.how === 'tap'
+          ? 'Ingen base falt. Avgjort på verdien hver side tapte.'
+          : 'Ingen side fikk et klart overtak.';
+  const ml = r.lostValue[0],
+    fl = r.lostValue[1],
+    stars = starsFor(r);
+  const rows = (st, F, cls, col) =>
+    st.designs
+      .map((d, i) => {
+        const m = F.designs[i].m;
+        return `<tr class="${cls}"><td><div>${droneSVG(m, col)}<span>${esc(d.name)} <span class="muted">${esc(role(m).toLowerCase())}</span></span></div></td><td>${d.built}</td><td>${d.lost}</td><td>${d.used}</td><td>${d.ret}</td><td>${Math.round(d.jam)}</td><td>${d.kills}</td><td>${fmt(d.dmg)}</td><td>${d.kills ? fmt((d.cost * (d.lost + d.used)) / d.kills) : '–'}</td></tr>`;
+      })
+      .join('') +
+    Object.keys(DEF)
+      .filter((k) => st.defs[k].built)
+      .map(
+        (k) =>
+          `<tr class="${cls}"><td><div>${defSVG(k)}<span>${DEF[k].n}</span></div></td><td>${st.defs[k].built}</td><td>${st.defs[k].lost}</td><td>–</td><td>–</td><td>–</td><td>${st.defs[k].kills}</td><td>${fmt(st.defs[k].dmg)}</td><td>–</td></tr>`,
+      )
+      .join('');
+  const title = RI.practice
+    ? 'Øvelse · ' + RI.label
+    : 'Etterrapport · ' +
+      (RI.mode === 'endless'
+        ? 'Fremstøt runde ' + RI.round
+        : RI.mode === 'free'
+          ? 'Fri kamp'
+          : RI.mode === 'daily'
+            ? 'Dagens oppdrag'
+            : o.n) +
+      (RI.replay ? ' · reprise' : '') +
+      (B.wx !== 'klar' ? ' · ' + WX[B.wx].n.toLowerCase() : '');
+  let h = `<div class="verdict"><div><p class="opno">${esc(title)}</p><h2 class="${t[1]}">${t[0]}</h2>
+  ${(camp || (RI.mode === 'daily' && !RI.practice)) && r.winner === 0 ? `<div class="stars" aria-label="${stars} av 3 stjerner">${'<i>★</i>'.repeat(stars)}${'★'.repeat(3 - stars)}</div><p class="muted" style="margin:4px 0 0">Én stjerne for seier, to hvis basen din har minst halvparten igjen, tre hvis fienden i tillegg tapte minst 1,5 ganger så mye som deg.</p>` : ''}
+  <p style="margin:8px 0 0">${how}</p>
+  <div class="figs"><div class="fig"><div class="num">${mmss(r.t)}</div><span>Kampens lengde</span></div>
+  <div class="fig"><div class="num">${fmt(ml)} kr</div><span>Dine tap</span></div><div class="fig"><div class="num">${fmt(fl)} kr</div><span>Fiendens tap</span></div>
+  <div class="fig"><div class="num">${Math.round(r.base[0] * 100)} / ${Math.round(r.base[1] * 100)} %</div><span>Basene, deg / fiende</span></div></div></div>
+  <div><h3 style="font-size:22px;margin-bottom:10px">Lærdom</h3><ul class="lessons">${lessons()
+    .map((l) => `<li>${esc(l)}</li>`)
+    .join('')}</ul></div></div>
+  <div class="chartbox"><h3>${esc(finding())}</h3><p class="muted" style="margin:2px 0 0">Verdien av styrken hver side hadde igjen, i luften, i kø og på bakken. Stiplede linjer er ordrer og reserver: blå er dine, røde er fiendens.</p><div class="chart" id="chart"></div></div>
+  <div class="scroll"><table><thead><tr><th>Enhet</th><th>Bygd</th><th>Tapt</th><th>Brukt</th><th>Hjem</th><th>Jammet s</th><th>Drap</th><th>Skade</th><th>Kr per drap</th></tr></thead><tbody>${rows(me, B.fleets[0], 'me', 'var(--blue)')}${rows(foe, B.fleets[1], 'foe', 'var(--red)')}</tbody></table></div>
+  <p class="muted" style="margin:8px 0 0">Brukt betyr at kamikazedronen detonerte. Hjem betyr avskjærere og bombefly som returnerte tomme. Kr per drap regner tapt og brukt materiell.</p>
+  <div class="acts">${actsHtml(r)}<button class="ghost" data-act="replay">Se kampen igjen</button><button class="ghost" data-act="tab" data-v="verksted">Til designverkstedet</button></div>`;
+  $('reportCard').innerHTML = h;
+  chartObs.disconnect();
+  chartObs.observe($('chart'));
+  drawChart();
+}
+const chartObs = new ResizeObserver(() => drawChart());
+export function drawChart() {
+  const el = $('chart');
+  if (!el || !B || !B.trace) return;
+  const Wd = el.clientWidth,
+    Hd = el.clientHeight;
+  if (!Wd) return;
+  const T = B.trace,
+    tm = Math.max(5, T[T.length - 1].t),
+    vm = Math.max(...T.map((p) => Math.max(p.v[0], p.v[1])), 100);
+  const ml = Wd < 480 ? 42 : 56,
+    mr = Wd < 480 ? 54 : 70,
+    mt = 10,
+    mb = 24,
+    x = (t) => ml + ((Wd - ml - mr) * t) / tm,
+    y = (v) => mt + (Hd - mt - mb) * (1 - v / vm);
+  const step = tm > 90 ? 30 : tm > 40 ? 15 : tm > 15 ? 5 : 2,
+    yt = [0, vm / 2, vm].map((v) => Math.round(v / 100) * 100);
+  let s = `<svg viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="Styrke over tid for begge sider">`;
+  yt.forEach((v) => {
+    s += `<line x1="${ml}" x2="${Wd - mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(v)}</text>`;
+  });
+  for (let t = 0; t <= tm; t += step)
+    s += `<text x="${x(t)}" y="${Hd - 6}" text-anchor="middle" font-size="12" fill="var(--mute)">${mmss(t)}</text>`;
+  [
+    [0, 'var(--blue)', 'Du'],
+    [1, 'var(--red)', 'Fienden'],
+  ].forEach(([i, col, lb]) => {
+    const d = T.map(
+      (p, k) => (k ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v[i]).toFixed(1),
+    ).join('');
+    const L = T[T.length - 1];
+    s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round"/><circle cx="${x(L.t)}" cy="${y(L.v[i])}" r="4" fill="${col}"/>`;
+    const ly = y(L.v[i]) + (i === 0 ? (L.v[0] >= L.v[1] ? -8 : 14) : L.v[1] > L.v[0] ? -8 : 14);
+    s += `<text x="${x(L.t) + 8}" y="${ly}" font-size="13" font-weight="600" fill="${col}" style="paint-order:stroke;stroke:var(--panel);stroke-width:4px">${lb}</text>`;
+  });
+  B.ev
+    .filter((e) => e.k === 'cmd' || e.k === 'res')
+    .slice(0, 12)
+    .forEach((e, i) => {
+      const X = x(e.t),
+        col = e.s ? 'var(--red)' : 'var(--blue)',
+        lb =
+          e.k === 'res'
+            ? 'Reserve'
+            : {
+                focus: 'Mål',
+                regroup: 'Retrett',
+                charge: 'Angrep',
+              }[e.c];
+      s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${mt}" y2="${Hd - mb}" stroke="${col}" stroke-dasharray="3 3" opacity=".75"/><text x="${(X + 3).toFixed(1)}" y="${mt + 10 + (i % 3) * 13}" font-size="11" font-weight="600" fill="${col}" style="paint-order:stroke;stroke:var(--panel);stroke-width:3px">${lb}</text>`;
+    });
+  el.innerHTML = s + '</svg>';
+}

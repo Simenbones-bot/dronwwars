@@ -1,0 +1,963 @@
+/**
+ * Kampmotoren. Ren logikk uten DOM: oppretter en kamp, flytter droner, skyter,
+ * jammer, gir ordrer og avgjør vinneren. Alt er deterministisk gitt samme seed,
+ * så krigsspill, testbane og reprise gir samme resultat hver gang.
+ */
+
+import { DEF } from '../fabrikk/forsvar.js';
+import { SYN } from '../forskning/kombinasjoner.js';
+import { WX } from './vaer.js';
+import { defOrder, MOD, stats } from '../verksted/deler.js';
+
+export const W = 1000;
+export const H = 560;
+export const MAXT = 150;
+export function fstats(m, wx, up, syn) {
+  const s = stats(m),
+    w = WX[wx] || WX.klar;
+  up = up || {};
+  if (w.sens) {
+    const q = w.sens[m.sensor];
+    s.rng = Math.round(s.rng * q[0]);
+    s.acc = Math.max(0.2, s.acc + q[1]);
+  }
+  if (w.spd) {
+    s.speed = Math.max(10, Math.round(s.speed * w.spd[m.frame]));
+    s.ev = Math.max(0, Math.min(0.4, 0.04 + s.speed / 600 + MOD.frame[m.frame].ev));
+  }
+  if (w.end) s.end = Math.round(s.end * w.end);
+  if (w.acc) s.acc = Math.max(0.2, s.acc + w.acc);
+  if (up.bat) s.end = Math.round(s.end * up.bat);
+  if (up.acc) s.acc = Math.min(0.95, s.acc + up.acc);
+  if (up.hp) s.hp = Math.round(s.hp * (1 + up.hp));
+  if (syn)
+    for (const x of SYN)
+      if (x.t(m)) {
+        x.f(s);
+        (s.syn = s.syn || []).push(x.id);
+      }
+  return s;
+}
+export function rng(seed) {
+  let s = Math.floor(seed) % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+function reg(b, u) {
+  u.id = b.nid++;
+  b.byId[u.id] = u;
+  b.u.push(u);
+  return u;
+}
+export function battle(blue, red, seed, opt) {
+  opt = opt || {};
+  const R = rng(seed || 7),
+    up = opt.up || [];
+  const b = {
+    t: 0,
+    u: [],
+    fx: [],
+    ev: [],
+    trace: [],
+    nt: 1,
+    over: false,
+    res: null,
+    R,
+    seed: seed || 7,
+    q: [[], []],
+    lt: [0, 0],
+    st: [],
+    base: [],
+    W,
+    H,
+    fleets: [blue, red],
+    wx: opt.wx || 'klar',
+    up: [up[0] || {}, up[1] || {}],
+    cmd: [{}, {}],
+    cl: [],
+    sched: (opt.cmds || []).slice(),
+    n: 0,
+    nid: 1,
+    byId: {},
+    syn: opt.syn || [false, false],
+    rq: [[], []],
+    autoRes: opt.autoRes || 45,
+    ai: opt.ai
+      ? {
+          ...opt.ai,
+          left: opt.ai.n || 0,
+          next: 0,
+          did: 0,
+        }
+      : null,
+    ait: 0,
+  };
+  [blue, red].forEach((F, side) => {
+    const dir = side ? -1 : 1,
+      bx = side ? W - 60 : 60;
+    const st = {
+      designs: F.designs.map((d) => ({
+        name: d.name,
+        cost: stats(d.m).cost,
+        built: 0,
+        lost: 0,
+        used: 0,
+        bat: 0,
+        ret: 0,
+        jam: 0,
+        kills: 0,
+        dmg: 0,
+      })),
+      defs: {},
+      base: {
+        kills: 0,
+        dmg: 0,
+      },
+    };
+    for (const k in DEF)
+      st.defs[k] = {
+        built: F.defs[k] || 0,
+        lost: 0,
+        kills: 0,
+        dmg: 0,
+      };
+    b.st.push(st);
+    const bh = Math.round(400 * (1 + (b.up[side].base || 0)));
+    const base = reg(b, {
+      kind: 'base',
+      side,
+      x: bx,
+      y: H / 2,
+      hp: bh,
+      maxhp: bh,
+      r: 24,
+      cd: 0,
+      alive: true,
+    });
+    b.base.push(base);
+    const slots = [
+      [100, 0],
+      [96, -112],
+      [96, 112],
+      [128, -210],
+      [128, 210],
+      [150, -60],
+      [150, 60],
+    ];
+    let si = 0;
+    ['ew', 'point', 'area'].forEach((k) => {
+      for (let i = 0; i < (F.defs[k] || 0) && si < slots.length; i++) {
+        const s = slots[si++];
+        reg(b, {
+          kind: 'def',
+          type: k,
+          side,
+          x: bx + dir * s[0],
+          y: H / 2 + s[1],
+          hp: DEF[k].hp,
+          maxhp: DEF[k].hp,
+          r: 13,
+          cd: R() * 0.5,
+          alive: true,
+        });
+      }
+    });
+    const mx = Math.max(0, ...F.designs.map((d) => d.count));
+    const ares = (side === 1 && b.ai && b.ai.res) || 0;
+    for (let i = 0; i < mx; i++)
+      F.designs.forEach((d, di) => {
+        if (i < d.count)
+          (d.reserve || (ares && i >= d.count - Math.floor(d.count * ares))
+            ? b.rq[side]
+            : b.q[side]
+          ).push(di);
+      });
+  });
+  trace(b);
+  return b;
+}
+function nm(b, u) {
+  return u.kind === 'drone'
+    ? b.fleets[u.side].designs[u.di].name
+    : u.kind === 'def'
+      ? DEF[u.type].n
+      : 'Basen';
+}
+function trace(b) {
+  const v = [0, 0];
+  for (const u of b.u) {
+    if (!u.alive) continue;
+    if (u.kind === 'drone') v[u.side] += u.st.cost;
+    else if (u.kind === 'def') v[u.side] += DEF[u.type].c;
+  }
+  for (let s = 0; s < 2; s++)
+    for (const di of b.q[s].concat(b.rq[s])) v[s] += b.st[s].designs[di].cost;
+  b.trace.push({
+    t: Math.round(b.t * 10) / 10,
+    v,
+    hp: b.base.map((x) => Math.max(0, x.hp) / x.maxhp),
+  });
+}
+function launch(b, side) {
+  const di = b.q[side].shift(),
+    F = b.fleets[side],
+    d = F.designs[di],
+    st = fstats(d.m, b.wx, b.up[side], b.syn[side]),
+    dir = side ? -1 : 1,
+    R = b.R;
+  b.st[side].designs[di].built++;
+  reg(b, {
+    kind: 'drone',
+    side,
+    di,
+    m: d.m,
+    st,
+    born: b.t,
+    wp: d.m.weapon,
+    link: d.m.link,
+    order: d.order || defOrder(d.m.weapon),
+    x: b.base[side].x + dir * 34,
+    y: H / 2 + (R() - 0.5) * 300,
+    vx: dir * st.speed * 0.6,
+    vy: 0,
+    hp: st.hp,
+    maxhp: st.hp,
+    r: 4 + st.sz * 3,
+    cd: R() * 0.4,
+    ammo: (st.ammo || 4) + (d.m.weapon === 'bomb' ? 0 : b.up[side].ammo || 0),
+    bat: st.end,
+    alive: true,
+    jam: false,
+    mk: -1,
+    ph: R() * 6.28,
+  });
+}
+const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+function evOf(b, t) {
+  return t.kind === 'drone' ? (t.mk > b.t ? t.st.ev * 0.4 : t.st.ev) : 0;
+}
+function rec(b, src, amt, kill) {
+  let e;
+  if (src.kind === 'drone') e = b.st[src.side].designs[src.di];
+  else if (src.kind === 'def') e = b.st[src.side].defs[src.type];
+  else e = b.st[src.side].base;
+  e.dmg += amt;
+  if (kill) e.kills++;
+}
+function hurt(b, src, t, amt) {
+  if (!t.alive) return;
+  const real = Math.min(amt, t.hp);
+  t.hp -= amt;
+  const dead = t.hp <= 0;
+  rec(b, src, real, dead);
+  if (t.kind !== 'drone' && amt >= 20)
+    b.fx.push({
+      k: 'num',
+      x: t.x,
+      y: t.y - 12,
+      v: Math.round(real),
+      a: 0,
+      s: t.side,
+    });
+  if (!dead && t.kind !== 'drone' && amt >= 40)
+    b.ev.push({
+      t: b.t,
+      k: 'hit',
+      s: src.side,
+      a: nm(b, src),
+      v: nm(b, t),
+      vk: t.kind,
+    });
+  if (dead) {
+    t.alive = false;
+    b.fx.push({
+      k: 'boom',
+      x: t.x,
+      y: t.y,
+      r: t.kind === 'drone' ? 10 + t.r : 34,
+      a: 0,
+      s: t.side,
+      kind: t.kind,
+    });
+    if (t.kind === 'drone')
+      b.fx.push({
+        k: 'down',
+        x: t.x,
+        y: t.y,
+        vx: t.vx,
+        vy: t.vy,
+        m: t.m,
+        sz: t.st.sz,
+        a: 0,
+        s: t.side,
+      });
+    b.ev.push({
+      t: b.t,
+      k: 'kill',
+      s: src.side,
+      a: nm(b, src),
+      v: nm(b, t),
+      vk: t.kind,
+      aw: src.kind === 'drone' ? src.wp : src.type || 'base',
+    });
+    if (t.kind === 'drone') b.st[t.side].designs[t.di].lost++;
+    else if (t.kind === 'def') b.st[t.side].defs[t.type].lost++;
+  }
+}
+function move(b, u, tx, ty, dt, mult) {
+  const dir = u.side ? -1 : 1;
+  if (u.link === 'fiber') {
+    const lim = b.base[u.side].x + dir * W * MOD.link.fiber.leash;
+    if (dir > 0 ? tx > lim : tx < lim) tx = lim;
+  }
+  const dx = tx - u.x,
+    dy = ty - u.y,
+    d = Math.hypot(dx, dy) || 1,
+    sp = u.st.speed * (mult || 1);
+  let vx = d < 4 ? 0 : (dx / d) * sp,
+    vy = d < 4 ? 0 : (dy / d) * sp;
+  const k = Math.min(1, dt * 3.2);
+  u.vx += (vx - u.vx) * k;
+  u.vy += (vy - u.vy) * k;
+  u.x += u.vx * dt;
+  u.y += u.vy * dt;
+  u.x = Math.max(8, Math.min(W - 8, u.x));
+  u.y = Math.max(14, Math.min(H - 14, u.y));
+}
+function stand(b, u, t, dist, dt) {
+  const dx = t.x - u.x,
+    dy = t.y - u.y,
+    d = Math.hypot(dx, dy) || 1;
+  if (d > dist) return move(b, u, t.x, t.y, dt);
+  const s = u.ph > 3.14 ? 1 : -1,
+    px = (-dy / d) * s,
+    py = (dx / d) * s,
+    back = (dist - d) / dist;
+  move(b, u, u.x + px * 40 - (dx / d) * back * 40, u.y + py * 40 - (dy / d) * back * 40, dt, 0.7);
+}
+function reach(b, u, g) {
+  if (u.link !== 'fiber') return true;
+  return Math.abs(g.x - b.base[u.side].x) - g.r <= W * MOD.link.fiber.leash;
+}
+function nearest(list, u, pred) {
+  let best = null,
+    bd = 1e12;
+  for (const e of list) {
+    if (!e.alive || (pred && !pred(e))) continue;
+    const d = d2(u, e);
+    if (d < bd) {
+      bd = d;
+      best = e;
+    }
+  }
+  return best;
+}
+function sees(b, u, e) {
+  return e.kind !== 'drone' || e.mk > b.t || d2(u, e) <= u.st.rng * u.st.rng;
+}
+function act(b, u, dt, L) {
+  const R = b.R,
+    side = u.side,
+    foe = 1 - side,
+    dir = side ? -1 : 1,
+    eb = b.base[foe],
+    ob = b.base[side];
+  u.bat -= dt * (u.idle ? 0.3 : 1);
+  u.idle = false;
+  if (u.bat <= 0) {
+    u.alive = false;
+    b.st[side].designs[u.di].bat++;
+    b.st[side].designs[u.di].lost++;
+    b.fx.push({
+      k: 'down',
+      x: u.x,
+      y: u.y,
+      vx: u.vx * 0.4,
+      vy: u.vy * 0.4,
+      m: u.m,
+      sz: u.st.sz,
+      a: 0,
+      s: side,
+      bat: 1,
+    });
+    b.ev.push({
+      t: b.t,
+      k: 'bat',
+      s: side,
+      v: nm(b, u),
+    });
+    return;
+  }
+  if (u.cd > 0) u.cd -= dt;
+  u.ph += dt * 0.15;
+  if (u.jam) {
+    b.st[side].designs[u.di].jam += dt;
+    if (u.dr === undefined || R() < dt * 1.2) u.dr = Math.atan2(u.vy, u.vx) + (R() - 0.5) * 2.6;
+    move(b, u, u.x + Math.cos(u.dr) * 120, u.y + Math.sin(u.dr) * 120, dt, 0.45);
+    if (u.wp === 'kami') {
+      for (const g of L.gr[foe]) {
+        if (g.alive && d2(u, g) < (g.r + 6) ** 2) {
+          if (R() < Math.min(0.95, u.st.acc + 0.3) * 0.35)
+            hurt(b, u, g, 55 * (u.st.gm || 1) * (b.up[side].kami || 1));
+          boom(b, u, 1);
+          return;
+        }
+      }
+    }
+    return;
+  }
+  const vis = (e) => sees(b, u, e);
+  const foeD = L.dr[foe],
+    foeG = L.defs[foe];
+  const CM = b.cmd[side],
+    rg = CM.reg > b.t,
+    ord = CM.chg > b.t ? (u.wp === 'intc' ? 'hunt' : 'attack') : u.order;
+  let fo = CM.fo && CM.fu > b.t ? b.byId[CM.fo] : null;
+  if (fo && !fo.alive) fo = null;
+  const rx = ob.x + dir * 170,
+    ry = H / 2 + (((u.id * 0.618) % 1) - 0.5) * 220;
+  if (u.wp === 'kami') {
+    if (rg) {
+      move(b, u, rx, ry, dt);
+      return;
+    }
+    let t = null;
+    if (fo && reach(b, u, fo)) t = fo;
+    if (!t && ord === 'hunt') t = nearest(foeD, u, vis);
+    if (!t) t = nearest(foeG, u, (e) => vis(e) && reach(b, u, e));
+    if (!t && reach(b, u, eb)) t = eb;
+    if (!t && u.link === 'fiber') t = nearest(foeD, u, vis);
+    if (!t) {
+      move(b, u, eb.x, H / 2 + ((u.ph % 1) - 0.5) * 200, dt);
+      return;
+    }
+    move(b, u, t.x, t.y, dt);
+    if (d2(u, t) < (t.r + 6) ** 2) {
+      if (t.kind === 'drone') {
+        if (u.cd <= 0) {
+          if (R() < (u.st.acc + 0.05 + (u.st.ha || 0)) * (1 - evOf(b, t))) {
+            hurt(b, u, t, 55 * (b.up[side].kami || 1));
+            boom(b, u);
+          } else u.cd = 0.8;
+        }
+      } else {
+        if (R() < Math.min(0.95, u.st.acc + 0.3))
+          hurt(b, u, t, 55 * (u.st.gm || 1) * (b.up[side].kami || 1));
+        boom(b, u, 1);
+      }
+    }
+    return;
+  }
+  if (u.wp === 'bomb') {
+    if (u.ammo <= 0) {
+      move(b, u, ob.x, ob.y, dt);
+      if (d2(u, ob) < 30 * 30) {
+        u.alive = false;
+        b.st[side].designs[u.di].ret++;
+      }
+      return;
+    }
+    if (rg) {
+      move(b, u, rx, ry, dt);
+      return;
+    }
+    let t = fo && fo.kind !== 'drone' && reach(b, u, fo) ? fo : null;
+    if (!t) t = nearest(foeG, u, (e) => reach(b, u, e));
+    if (!t && reach(b, u, eb)) t = eb;
+    if (!t) {
+      move(
+        b,
+        u,
+        ob.x + dir * W * MOD.link.fiber.leash * 0.92,
+        H / 2 + (((u.id * 0.618) % 1) - 0.5) * 260,
+        dt,
+      );
+      return;
+    }
+    move(b, u, t.x, t.y, dt);
+    if (u.cd <= 0 && d2(u, t) < (t.r + 8) ** 2) {
+      u.cd = 1;
+      u.ammo--;
+      const hit = R() < Math.min(0.95, u.st.acc + 0.3),
+        sp = hit ? 6 : 44;
+      b.fx.push({
+        k: 'bomb',
+        x: u.x,
+        y: u.y,
+        x2: t.x + (R() - 0.5) * sp,
+        y2: t.y + (R() - 0.5) * sp,
+        a: 0,
+        s: side,
+        hit,
+      });
+      if (hit) hurt(b, u, t, t.kind === 'base' ? 35 : 70);
+    }
+    return;
+  }
+  if (u.wp === 'mg') {
+    let t = null;
+    const gp = {
+      x: ob.x + dir * 240,
+      y: H / 2,
+    };
+    if (rg) {
+    } else if (fo && reach(b, u, fo)) t = fo;
+    else if (ord === 'hunt') {
+      t = nearest(foeD, u, vis);
+      if (!t) t = nearest(foeG, u, (e) => vis(e) && reach(b, u, e));
+      if (!t && reach(b, u, eb)) t = eb;
+    } else if (ord === 'attack') {
+      t = nearest(foeG, u, (e) => vis(e) && reach(b, u, e));
+      if (!t && reach(b, u, eb)) t = eb;
+    } else {
+      t = nearest(foeD, u, (e) => vis(e) && d2(e, gp) < 300 * 300);
+    }
+    if (rg) move(b, u, rx, ry, dt);
+    else if (t) stand(b, u, t, t.kind === 'drone' ? 48 : 58, dt);
+    else if (ord === 'guard') {
+      u.idle = true;
+      move(b, u, gp.x + Math.cos(u.ph * 3) * 30, gp.y + Math.sin(u.ph * 3) * 60, dt, 0.6);
+    } else move(b, u, eb.x, H / 2, dt);
+    const mr = (u.st.mgr || 70) ** 2;
+    let s = t && d2(u, t) <= mr ? t : null;
+    if (!(fo && s === fo) && (!s || s.kind !== 'drone')) {
+      const n = nearest(foeD, u, (e) => d2(u, e) <= mr && vis(e));
+      if (n && (!s || ord !== 'attack')) s = n;
+    }
+    if (s && u.cd <= 0) {
+      u.cd = 0.35;
+      const hit = s.kind === 'drone' ? R() < u.st.acc * (1 - evOf(b, s)) : R() < 0.9;
+      b.fx.push({
+        k: 'tr',
+        x: u.x,
+        y: u.y,
+        x2: s.x + (hit ? 0 : (R() - 0.5) * 16),
+        y2: s.y + (hit ? 0 : (R() - 0.5) * 16),
+        a: 0,
+        s: side,
+      });
+      if (hit) hurt(b, u, s, u.st.gun);
+    }
+    return;
+  }
+  if (u.wp === 'intc') {
+    if (u.ammo <= 0) {
+      move(b, u, ob.x, ob.y, dt);
+      if (d2(u, ob) < 30 * 30) {
+        u.alive = false;
+        b.st[side].designs[u.di].ret++;
+      }
+      return;
+    }
+    const gp = {
+      x: ob.x + dir * 220,
+      y: H / 2,
+    };
+    let t = rg
+      ? nearest(foeD, u, (e) => vis(e) && d2(u, e) <= 140 * 140)
+      : fo && fo.kind === 'drone'
+        ? fo
+        : ord === 'guard'
+          ? nearest(foeD, u, (e) => vis(e) && d2(e, gp) < 340 * 340)
+          : nearest(foeD, u, vis);
+    if (rg) move(b, u, rx, ry, dt);
+    if (t) {
+      if (!rg) stand(b, u, t, 100, dt);
+      if (u.cd <= 0 && d2(u, t) <= 140 * 140) {
+        u.cd = 2.2;
+        u.ammo--;
+        const hit = R() < Math.min(0.95, u.st.acc + 0.15) * (1 - evOf(b, t) * 0.5);
+        b.fx.push({
+          k: 'ms',
+          x: u.x,
+          y: u.y,
+          x2: t.x,
+          y2: t.y,
+          a: 0,
+          s: side,
+          hit,
+        });
+        if (hit) hurt(b, u, t, 34);
+      }
+    } else if (rg) {
+    } else if (ord === 'guard') {
+      u.idle = true;
+      move(b, u, gp.x + Math.cos(u.ph * 2) * 40, gp.y + Math.sin(u.ph * 2) * 90, dt, 0.5);
+    } else move(b, u, W / 2 + dir * 60, H / 2 + Math.sin(u.ph * 2) * 120, dt, 0.7);
+    return;
+  }
+  const mates = L.dr[side].filter((e) => e.wp !== 'jam' && e.wp !== 'scout' && e.ammo > 0);
+  let cx = ob.x + dir * 150,
+    cy = H / 2;
+  if (mates.length) {
+    cx = 0;
+    cy = 0;
+    mates.forEach((e) => {
+      cx += e.x;
+      cy += e.y;
+    });
+    cx /= mates.length;
+    cy /= mates.length;
+  }
+  const th = nearest(
+    foeD,
+    u,
+    (e) =>
+      vis(e) &&
+      d2(u, e) < (u.wp === 'scout' ? 95 : 60) ** 2 &&
+      (e.wp === 'mg' || e.wp === 'intc' || e.wp === 'kami'),
+  );
+  if (th) {
+    const dx = u.x - th.x,
+      dy = u.y - th.y,
+      d = Math.hypot(dx, dy) || 1;
+    move(b, u, u.x + (dx / d) * 60 - dir * 20, u.y + (dy / d) * 60, dt);
+    return;
+  }
+  if (u.wp === 'jam') move(b, u, cx - dir * 40, cy + Math.sin(u.ph) * 20, dt);
+  else move(b, u, mates.length ? cx + dir * 70 : W / 2, cy + Math.sin(u.ph * 2) * 50, dt);
+}
+function boom(b, u, g) {
+  u.alive = false;
+  b.st[u.side].designs[u.di].used++;
+  b.fx.push({
+    k: 'boom',
+    x: u.x,
+    y: u.y,
+    r: g ? 20 : 16,
+    a: 0,
+    s: u.side,
+    g: g ? 1 : 0,
+  });
+}
+function defAct(b, u, dt, L) {
+  const R = b.R,
+    foe = 1 - u.side,
+    D = L.dr[foe];
+  if (u.cd > 0) u.cd -= dt;
+  if (u.cd > 0) return;
+  if (u.kind === 'base') {
+    const t = nearest(D, u, (e) => d2(u, e) < 100 * 100);
+    if (t) {
+      u.cd = 0.7;
+      u.ax = t.x;
+      u.ay = t.y;
+      const hit = R() < 0.5 * (1 - evOf(b, t));
+      b.fx.push({
+        k: 'tr',
+        x: u.x,
+        y: u.y,
+        x2: t.x,
+        y2: t.y,
+        a: 0,
+        s: u.side,
+      });
+      if (hit) hurt(b, u, t, 4);
+    }
+    return;
+  }
+  const k = DEF[u.type];
+  if (u.type === 'point') {
+    const t = nearest(D, u, (e) => d2(u, e) < k.rng * k.rng);
+    if (t) {
+      u.cd = k.cd;
+      u.ax = t.x;
+      u.ay = t.y;
+      const hit = R() < k.acc * (1 - evOf(b, t));
+      b.fx.push({
+        k: 'tr',
+        x: u.x,
+        y: u.y,
+        x2: t.x + (hit ? 0 : (R() - 0.5) * 14),
+        y2: t.y + (hit ? 0 : (R() - 0.5) * 14),
+        a: 0,
+        s: u.side,
+      });
+      if (hit) hurt(b, u, t, k.dmg);
+    }
+  }
+  if (u.type === 'area') {
+    let best = null,
+      bn = 0;
+    for (const e of D) {
+      if (!e.alive) continue;
+      const dd = d2(u, e);
+      if (dd < k.min * k.min || dd > k.rng * k.rng) continue;
+      let n = 0;
+      for (const o of D) if (o.alive && d2(e, o) < k.splash * k.splash) n++;
+      if (n > bn) {
+        bn = n;
+        best = e;
+      }
+    }
+    if (best) {
+      u.cd = k.cd;
+      u.ax = best.x;
+      u.ay = best.y;
+      let ix = best.x,
+        iy = best.y;
+      if (R() > k.acc) {
+        const a = R() * 6.28;
+        ix += Math.cos(a) * 36;
+        iy += Math.sin(a) * 36;
+      }
+      b.fx.push({
+        k: 'ms',
+        x: u.x,
+        y: u.y,
+        x2: ix,
+        y2: iy,
+        a: 0,
+        s: u.side,
+        hit: true,
+        big: 1,
+      });
+      b.fx.push({
+        k: 'blast',
+        x: ix,
+        y: iy,
+        r: k.splash,
+        a: 0,
+        s: u.side,
+      });
+      for (const e of D) {
+        if (!e.alive) continue;
+        const d = Math.sqrt((e.x - ix) ** 2 + (e.y - iy) ** 2);
+        if (d < k.splash) hurt(b, u, e, k.dmg * (1 - (0.5 * d) / k.splash));
+      }
+    }
+  }
+}
+function release(b, s) {
+  if (!b.rq[s].length) return false;
+  b.q[s].push(...b.rq[s]);
+  b.rq[s] = [];
+  b.ev.push({
+    t: b.t,
+    k: 'res',
+    s,
+  });
+  return true;
+}
+function aiThink(b) {
+  const ai = b.ai;
+  if (b.t < b.ait) return;
+  b.ait = b.t + 0.5;
+  const s = 1,
+    o = 0,
+    eb = b.base[s];
+  let mine = 0,
+    theirs = 0,
+    near = 0,
+    top = null,
+    tv = -1;
+  for (const u of b.u) {
+    if (!u.alive) continue;
+    if (u.kind === 'drone') {
+      if (u.side === s) mine += u.st.cost;
+      else {
+        theirs += u.st.cost;
+        if (Math.abs(u.x - eb.x) < 330) near++;
+        if (u.st.cost > tv) {
+          tv = u.st.cost;
+          top = u;
+        }
+      }
+    } else if (u.kind === 'def' && u.side === o && ai.kind === 'sly') {
+      const c = DEF[u.type].c;
+      if (c > tv) {
+        tv = c;
+        top = u;
+      }
+    }
+  }
+  for (const di of b.q[s].concat(b.rq[s])) mine += b.st[s].designs[di].cost;
+  for (const di of b.q[o].concat(b.rq[o])) theirs += b.st[o].designs[di].cost;
+  const ratio = mine / Math.max(1, theirs);
+  if (b.rq[s].length && near >= 3) release(b, s);
+  if (ai.left <= 0 || b.t < ai.next) return;
+  const C = b.cmd[s],
+    go = (k, id) => {
+      if (command(b, s, k, id)) {
+        ai.left--;
+        ai.next = b.t + 6;
+      }
+    };
+  if (ai.kind === 'aggr') {
+    if (!ai.did && b.t >= 4) {
+      ai.did = 1;
+      go('charge');
+    } else if (ai.did && ratio > 1.3 && !(C.chg > b.t)) go('charge');
+  } else if (ai.kind === 'def') {
+    if (b.t > 8 && (near >= 4 || ratio < 0.7) && !(C.reg > b.t)) go('regroup');
+  } else if (ai.kind === 'sly') {
+    if (b.t >= 8 && ratio >= 1 && top && !(C.fo && C.fu > b.t)) go('focus', top.id);
+    else if (b.t > 10 && ratio < 0.6 && !(C.reg > b.t)) go('regroup');
+  } else if (ai.kind === 'mirror') {
+    if (b.t >= 6 && top && !(C.fo && C.fu > b.t)) go('focus', top.id);
+    else if (ratio > 1.4 && !(C.chg > b.t)) go('charge');
+  }
+}
+export function command(b, side, k, id) {
+  const c = b.cmd[side];
+  if (k === 'focus') {
+    const t = b.byId[id];
+    if (!t || !t.alive || t.side === side) return false;
+    c.fo = id;
+    c.fu = b.t + 12;
+  } else if (k === 'regroup') {
+    c.reg = b.t + 7;
+    c.chg = 0;
+  } else if (k === 'charge') {
+    c.chg = b.t + 12;
+    c.reg = 0;
+  } else if (k === 'reserve') {
+    if (!release(b, side)) return false;
+  } else return false;
+  b.cl.push({
+    n: b.n,
+    side,
+    k,
+    id: id || 0,
+  });
+  b.ev.push({
+    t: b.t,
+    k: 'cmd',
+    s: side,
+    c: k,
+    v: k === 'focus' ? nm(b, b.byId[id]) : '',
+  });
+  return true;
+}
+export function step(b, dt) {
+  if (b.over) return;
+  while (b.sched.length && b.sched[0].n <= b.n) {
+    const c = b.sched.shift();
+    command(b, c.side, c.k, c.id);
+  }
+  b.n++;
+  b.t += dt;
+  for (let s = 0; s < 2; s++) if (b.rq[s].length && b.t >= b.autoRes) release(b, s);
+  if (b.ai) aiThink(b);
+  for (let s = 0; s < 2; s++) {
+    b.lt[s] -= dt;
+    while (b.lt[s] <= 0 && b.q[s].length) {
+      launch(b, s);
+      b.lt[s] += 1 / (7 * (b.up[s].lr || 1));
+    }
+    if (!b.q[s].length && b.lt[s] < 0) b.lt[s] = 0;
+  }
+  const L = {
+    dr: [[], []],
+    defs: [[], []],
+    gr: [[], []],
+    jam: [[], []],
+  };
+  for (const u of b.u) {
+    if (!u.alive) continue;
+    if (u.kind === 'drone') {
+      L.dr[u.side].push(u);
+      if (u.wp === 'jam')
+        L.jam[u.side].push({
+          x: u.x,
+          y: u.y,
+          r: 125 * (u.st.jr || 1),
+        });
+    } else {
+      L.gr[u.side].push(u);
+      if (u.kind === 'def') {
+        L.defs[u.side].push(u);
+        if (u.type === 'ew')
+          L.jam[u.side].push({
+            x: u.x,
+            y: u.y,
+            r: DEF.ew.jam,
+          });
+      }
+    }
+  }
+  for (let s = 0; s < 2; s++) {
+    const jr = b.up[s].jam ? 0.75 : 1;
+    for (const u of L.dr[s]) {
+      u.jam =
+        u.link === 'radio' &&
+        L.jam[1 - s].some(
+          (j) => (u.x - j.x) ** 2 + (u.y - j.y) ** 2 < (j.r * jr * (u.st.ecm || 1)) ** 2,
+        );
+    }
+  }
+  for (let s = 0; s < 2; s++)
+    for (const u of L.dr[s]) {
+      if (u.wp !== 'scout' || u.jam) continue;
+      const r2 = u.st.rng * u.st.rng;
+      for (const e of L.dr[1 - s]) if (d2(u, e) < r2) e.mk = b.t + 0.6;
+      for (const e of L.defs[1 - s]) if (d2(u, e) < r2) e.mk = b.t + 0.6;
+    }
+  for (let s = 0; s < 2; s++) for (const u of L.dr[s]) if (u.alive) act(b, u, dt, L);
+  for (let s = 0; s < 2; s++) for (const u of L.gr[s]) if (u.alive) defAct(b, u, dt, L);
+  b.u = b.u.filter((u) => u.alive || u.kind === 'base');
+  for (const f of b.fx) f.a += dt;
+  b.fx = b.fx.filter(
+    (f) => f.a < (f.k === 'tr' ? 0.12 : f.k === 'ms' ? 0.35 : f.k === 'down' ? 1.2 : 0.7),
+  );
+  if (b.t >= b.nt) {
+    b.nt += 1;
+    trace(b);
+  }
+  const canHit = (s) =>
+    b.q[s].length > 0 ||
+    b.rq[s].length > 0 ||
+    b.u.some(
+      (u) =>
+        u.alive &&
+        u.side === s &&
+        u.kind === 'drone' &&
+        (u.wp === 'kami' || u.wp === 'mg' || (u.wp === 'bomb' && u.ammo > 0)),
+    );
+  if (!b.base[0].alive || !b.base[1].alive) finish(b);
+  else if (b.t >= MAXT || (!canHit(0) && !canHit(1))) finish(b);
+}
+function finish(b) {
+  b.over = true;
+  trace(b);
+  const f = b.base.map((x) => Math.max(0, x.hp) / x.maxhp);
+  const val = [0, 1].map((s) => {
+    const st = b.st[s];
+    let v = 0;
+    st.designs.forEach((d) => (v += d.cost * (d.lost + d.used)));
+    for (const k in DEF) v += DEF[k].c * st.defs[k].lost;
+    return v;
+  });
+  let w = null,
+    how = '';
+  if (f[0] <= 0 && f[1] > 0) {
+    w = 1;
+    how = 'base';
+  } else if (f[1] <= 0 && f[0] > 0) {
+    w = 0;
+    how = 'base';
+  } else if (Math.abs(f[0] - f[1]) >= 0.03) {
+    w = f[0] > f[1] ? 0 : 1;
+    how = 'skade';
+  } else if (Math.max(val[0], val[1]) > 1.3 * Math.min(val[0], val[1]) + 40) {
+    w = val[0] > val[1] ? 1 : 0;
+    how = 'tap';
+  }
+  b.res = {
+    winner: w,
+    how,
+    t: b.t,
+    base: f,
+    lostValue: val,
+    timeout: b.t >= MAXT,
+  };
+}
+export function run(blue, red, seed, opt) {
+  const b = battle(blue, red, seed, opt);
+  let n = 0;
+  while (!b.over && n < 20000) {
+    step(b, 0.05);
+    n++;
+  }
+  return b;
+}

@@ -1,0 +1,526 @@
+/**
+ * Designverkstedet: biblioteket med design, editoren der deler monteres,
+ * statistikk, råd og ordrevalg.
+ */
+
+import { synOf } from '../forskning/kombinasjoner.js';
+import { droneSVG, hardpts, partIcon, slotPos, svgToPx } from '../grafikk/tegninger.js';
+import { changed } from '../grensesnitt/hendelser.js';
+import { $, esc, fmt, RM, TOUCH } from '../grensesnitt/hjelpere.js';
+import { audioInit, sfx } from '../grensesnitt/lyd.js';
+import { toast } from '../grensesnitt/varsler.js';
+import { fstats } from '../kamp/simulering.js';
+import { WX } from '../kamp/vaer.js';
+import { curWx } from '../kampanje/kampanje.js';
+import { tut } from '../kampanje/skole.js';
+import { HIST, S, snap } from '../lagring/lagring.js';
+import { ADD, addsOf, canOrder, CATS, defOrder, MOD, ORDERS, SLOTS, stats } from './deler.js';
+
+export const MAXD = 10;
+const NAMES = [
+  'Hveps',
+  'Falk',
+  'Ugle',
+  'Spurv',
+  'Ravn',
+  'Hauk',
+  'Kråke',
+  'Svale',
+  'Gribb',
+  'Lerke',
+  'Glente',
+  'Terne',
+  'Måke',
+  'Stær',
+  'Lom',
+  'Fjellvåk',
+];
+export const TPL = [
+  [
+    'Kamikazesverm',
+    'Billig og mange. Går rett på basen.',
+    {
+      frame: 'lite',
+      motor: 'eco',
+      sensor: 'cam',
+      link: 'radio',
+      armor: 'none',
+      weapon: 'kami',
+    },
+    'attack',
+  ],
+  [
+    'Jaktdrone',
+    'Kanondrone som jakter fiendens droner.',
+    {
+      frame: 'mid',
+      motor: 'std',
+      sensor: 'th',
+      link: 'radio',
+      armor: 'light',
+      weapon: 'mg',
+    },
+    'hunt',
+  ],
+  [
+    'Avskjærer',
+    'Fire missiler. Vokter egen side.',
+    {
+      frame: 'mid',
+      motor: 'std',
+      sensor: 'th',
+      link: 'radio',
+      armor: 'none',
+      weapon: 'intc',
+    },
+    'guard',
+  ],
+  [
+    'Jammer',
+    'Slår ut fiendens radiodroner rundt seg.',
+    {
+      frame: 'mid',
+      motor: 'std',
+      sensor: 'cam',
+      link: 'auto',
+      armor: 'none',
+      weapon: 'jam',
+    },
+    'support',
+  ],
+  [
+    'Speider',
+    'Ser langt og markerer mål for andre.',
+    {
+      frame: 'lite',
+      motor: 'std',
+      sensor: 'th',
+      link: 'fiber',
+      armor: 'none',
+      weapon: 'scout',
+    },
+    'support',
+  ],
+  [
+    'Rambukk',
+    'Pansret fiberkamikaze mot fremskutt forsvar.',
+    {
+      frame: 'mid',
+      motor: 'pow',
+      sensor: 'cam',
+      link: 'fiber',
+      armor: 'heavy',
+      weapon: 'kami',
+    },
+    'attack',
+  ],
+  [
+    'Elite',
+    'Tung, autonom og dyr. Få, men farlige.',
+    {
+      frame: 'heavy',
+      motor: 'pow',
+      sensor: 'radar',
+      link: 'auto',
+      armor: 'heavy',
+      weapon: 'mg',
+    },
+    'hunt',
+  ],
+  [
+    'Bombefly',
+    'To tunge bomber mot luftvern og EK-master. Fiberstyrt, så den kan ikke jammes.',
+    {
+      frame: 'mid',
+      motor: 'pow',
+      sensor: 'th',
+      link: 'fiber',
+      armor: 'light',
+      weapon: 'bomb',
+    },
+    'attack',
+  ],
+  [
+    'Blank',
+    'Et nøytralt utgangspunkt.',
+    {
+      frame: 'mid',
+      motor: 'std',
+      sensor: 'cam',
+      link: 'radio',
+      armor: 'none',
+      weapon: 'mg',
+    },
+    'hunt',
+  ],
+];
+export let showTpl = false;
+export function setShowTpl(v) {
+  return (showTpl = v);
+}
+export let delAsk = -1;
+export function setDelAsk(v) {
+  return (delAsk = v);
+}
+function partDelta(m, c, k, st) {
+  const s2 = stats({
+    ...m,
+    [c]: k,
+  });
+  const ch = [
+    ['Fart', 'speed', 1],
+    ['Struktur', 'hp', 1],
+    ['Sensor', 'rng', 1],
+    ['Presisjon', 'acc', 100],
+    ['Flytid', 'end', 1],
+  ]
+    .map(([n, f, mul]) => ({
+      n,
+      dv: Math.round((s2[f] - st[f]) * mul),
+      rel: Math.abs(s2[f] - st[f]) / Math.max(1e-6, Math.abs(st[f])),
+    }))
+    .filter((x) => Math.abs(x.dv) >= 1)
+    .sort((a, b) => b.rel - a.rel)
+    .slice(0, 2);
+  return (
+    ch
+      .map(
+        (x) =>
+          `<span class="${x.dv > 0 ? 'up' : 'dn'}">${x.n} ${x.dv > 0 ? '+' : '−'}${Math.abs(x.dv)}</span>`,
+      )
+      .join(' ') || '<span>Samme tall</span>'
+  );
+}
+export let TRAYCAT = 'frame';
+export function setTRAYCAT(v) {
+  return (TRAYCAT = v);
+}
+export let FLY = false;
+export function setFLY(v) {
+  return (FLY = v);
+}
+let LASTCHG = null;
+let PENDFX = null;
+const TCATS = [...CATS, ['add', 'Tillegg']];
+function snd(off) {
+  audioInit();
+  sfx(off ? 'unsnap' : 'snap', 500, 1);
+}
+function chgMark() {
+  LASTCHG = {
+    sel: S.sel,
+    st: stats(S.designs[S.sel].m),
+    t: performance.now(),
+  };
+}
+export function equip(c, k) {
+  const d = S.designs[S.sel];
+  if (!d || !MOD[c] || !MOD[c][k] || d.m[c] === k) return false;
+  tut('design');
+  snap();
+  chgMark();
+  d.m[c] = k;
+  if (c === 'weapon') d.order = defOrder(k);
+  if (c === 'frame') {
+    const a = addsOf(d.m),
+      had = Array.isArray(d.m.add) ? d.m.add.length : 0;
+    if (had > a.length) {
+      const n = had - a.length;
+      d.m.add = a;
+      toast(
+        MOD.frame[k].n + ' skrog har ' + SLOTS[k] + ' festepunkter',
+        n === 1 ? 'Én tilleggsdel ble tatt av.' : n + ' tilleggsdeler ble tatt av.',
+      );
+    }
+  }
+  PENDFX = {
+    c,
+    t: performance.now(),
+  };
+  snd();
+  changed();
+  return true;
+}
+export function addOn(k) {
+  const d = S.designs[S.sel],
+    a = addsOf(d.m),
+    n = SLOTS[d.m.frame];
+  if (!ADD[k]) return false;
+  if (a.length >= n) {
+    toast('Alle festepunkter er i bruk', 'Ta av en del først, eller velg et større skrog.');
+    return false;
+  }
+  if (a.filter((x) => x === k).length >= 2) {
+    toast('Høyst to av hver', 'Samme tilleggsdel kan monteres høyst to ganger.');
+    return false;
+  }
+  tut('design');
+  snap();
+  chgMark();
+  d.m.add = [...a, k];
+  PENDFX = {
+    c: 'add',
+    i: a.length,
+    t: performance.now(),
+  };
+  snd();
+  changed();
+  return true;
+}
+export function unAdd(i) {
+  const d = S.designs[S.sel],
+    a = addsOf(d.m);
+  if (i < 0 || i >= a.length) return;
+  snap();
+  chgMark();
+  a.splice(i, 1);
+  d.m.add = a;
+  snd(1);
+  changed();
+}
+function burst(pos) {
+  const sv = document.querySelector('#stdr svg'),
+    stg = $('stage');
+  if (!sv || !stg) return;
+  const r = stg.getBoundingClientRect(),
+    q = svgToPx(sv, pos[0], pos[1]);
+  stg.classList.remove('snapped');
+  void stg.offsetWidth;
+  stg.classList.add('snapped');
+  if (RM) return;
+  const e = document.createElement('i');
+  e.className = 'burst';
+  e.style.left = q[0] - r.left + 'px';
+  e.style.top = q[1] - r.top + 'px';
+  stg.appendChild(e);
+  setTimeout(() => e.remove(), 700);
+}
+export function showTarget(cat) {
+  const d = S.designs[S.sel],
+    sv = document.querySelector('#stdr svg'),
+    stg = $('stage'),
+    tr = $('tring'),
+    lb = $('slotlbl');
+  if (!sv || !stg || !tr || !lb) return;
+  let pos = null,
+    label;
+  if (cat === 'add') {
+    const a = addsOf(d.m),
+      hp = hardpts(d.m);
+    if (a.length >= hp.length) label = 'Alle festepunkter er i bruk';
+    else {
+      pos = hp[a.length];
+      label = 'Slipp på festepunkt ' + (a.length + 1);
+    }
+  } else {
+    pos = slotPos(d.m, cat);
+    label = 'Slipp for å bytte ' + (CATS.find((x) => x[0] === cat) || ['', ''])[1].toLowerCase();
+  }
+  const r = stg.getBoundingClientRect();
+  if (pos) {
+    const q = svgToPx(sv, pos[0], pos[1]);
+    tr.style.left = q[0] - r.left + 'px';
+    tr.style.top = q[1] - r.top + 'px';
+    tr.hidden = false;
+  }
+  lb.textContent = label;
+  lb.hidden = false;
+}
+export function hideTarget() {
+  const tr = $('tring'),
+    lb = $('slotlbl');
+  if (tr) tr.hidden = true;
+  if (lb) lb.hidden = true;
+}
+export const role = (m) => {
+  const a = addsOf(m).length;
+  return (
+    MOD.weapon[m.weapon].n +
+    ' · ' +
+    MOD.link[m.link].n.toLowerCase() +
+    (a ? ' · ' + a + ' tillegg' : '')
+  );
+};
+function hints(d, st) {
+  const m = d.m,
+    L = [],
+    wx = curWx(),
+    w = WX[wx];
+  if (wx !== 'klar') {
+    const fs = fstats(m, wx);
+    if (w.sens && fs.rng !== st.rng)
+      L.push(
+        `${w.n} i denne operasjonen: sensoren ser ${fs.rng} i stedet for ${st.rng}, og presisjonen blir ${Math.round(fs.acc * 100)} %.`,
+      );
+    else if (w.spd && fs.speed !== st.speed)
+      L.push(`${w.n} i denne operasjonen: farten blir ${fs.speed} i stedet for ${st.speed}.`);
+  }
+  const ad = addsOf(m);
+  if (ad.includes('ecm') && m.link !== 'radio')
+    L.push('Antistøyantennen hjelper bare radiostyrte droner. Her er den dødvekt.');
+  if (ad.includes('opt') && m.weapon === 'kami' && m.sensor === 'radar')
+    L.push('Radar ser allerede langt. Zoomoptikken gir lite her.');
+  if (st.speed < 35)
+    L.push(
+      `Svært treg (${st.speed}). Motoren er for svak for vekten, så dronen blir et lett mål. Prøv kraftigere motor eller mindre panser.`,
+    );
+  if (st.end < 50)
+    L.push(`Kort flytid (${st.end} s). Den kan gå tom for batteri før den gjør nytte.`);
+  if (m.link === 'fiber' && m.weapon === 'kami' && d.order !== 'hunt')
+    L.push(
+      'Fiberkabelen rekker ikke til fiendens base. Bruk den mot fremskutt forsvar, eller sett ordre Jakt.',
+    );
+  if (m.link === 'radio' && st.cost >= 150)
+    L.push('Dyr drone på radiostyring. Én fiendtlig jammer kan gjøre den verdiløs.');
+  if (m.weapon === 'intc' && m.sensor === 'cam')
+    L.push('Avskjærere treffer langt bedre med termisk sensor eller radar.');
+  if ((m.weapon === 'jam' || m.weapon === 'scout') && m.frame === 'heavy')
+    L.push('Støttedroner trenger sjelden tungt skrog. Det spiser budsjett.');
+  if (m.weapon === 'kami' && m.frame === 'heavy')
+    L.push('Et tungt skrog brukes bare én gang som kamikaze. Det er dyrt per treff.');
+  if (m.weapon === 'bomb' && m.link === 'fiber')
+    L.push(
+      'Fiberkabelen rekker ikke fiendens base, men bombene når fremskutt luftvern og EK-master. Akkurat der de gjør mest nytte.',
+    );
+  if (m.weapon === 'bomb' && m.link === 'radio')
+    L.push(
+      'Radiostyrte bombefly blir jammet nær fiendens EK-mast, og det er ofte det første målet de flyr mot. Vurder fiber.',
+    );
+  if (st.chips >= 2) L.push(`Bruker ${st.chips} brikker. Det begrenser hvor mange du kan bygge.`);
+  return L.slice(0, 3);
+}
+export function renderLib() {
+  let h = S.designs
+    .map((d, i) => {
+      const st = stats(d.m);
+      return `<button class="dcard" data-act="sel" data-i="${i}" aria-pressed="${i === S.sel}">${droneSVG(d.m, 'var(--blue)')}<div><div class="nm">${esc(d.name)}</div><small>${role(d.m)}</small><small>${st.cost} kr · ${st.time} t${st.chips ? ' · ' + st.chips + ' brikke' + (st.chips > 1 ? 'r' : '') : ''}${d.count ? ` · <span class="inord">${d.count} i ordre</span>` : ''}</small>${d.rec && d.rec.b ? `<small>${d.rec.k} drap i ${d.rec.b} ${d.rec.b === 1 ? 'kamp' : 'kamper'}</small>` : ''}${synOf(
+        d.m,
+      )
+        .map((x) => `<small class="syntag">★ ${x.n}</small>`)
+        .join('')}</div></button>`;
+    })
+    .join('');
+  if (S.designs.length < MAXD)
+    h += `<button class="newbtn" data-act="newtpl" aria-expanded="${showTpl}">+ Ny design</button>`;
+  else
+    h += `<p class="muted" style="margin:0">Du har ${MAXD} design, som er maks. Slett et for å lage nytt.</p>`;
+  if (showTpl)
+    h += `<div><p class="muted" style="margin:6px 0 0">Velg et utgangspunkt:</p><div class="tpls">${TPL.map((t, i) => `<button class="tpl" data-act="tpl" data-i="${i}">${droneSVG(t[2], 'var(--blue)')}<b>${t[0]}</b><small>${t[1]}</small></button>`).join('')}</div></div>`;
+  $('lib').innerHTML = h;
+}
+export function renderEditor() {
+  if (S.sel >= S.designs.length) S.sel = 0;
+  const d = S.designs[S.sel],
+    st = stats(d.m),
+    ads = addsOf(d.m),
+    nsl = SLOTS[d.m.frame];
+  const cd = S.cmp >= 0 && S.cmp < S.designs.length && S.cmp !== S.sel ? S.designs[S.cmp] : null,
+    cs = cd ? stats(cd.m) : null;
+  const dl = (a, b, unit, inv, pct) => {
+    if (!cs) return '';
+    const v = a - b;
+    if (Math.abs(v) < (pct ? 0.005 : 0.05)) return `<span class="dl muted">±0</span>`;
+    const good = inv ? v < 0 : v > 0;
+    return `<span class="dl ${good ? 'up' : 'dn'}">${v > 0 ? '+' : '−'}${pct ? Math.round(Math.abs(v) * 100) : Math.abs(Math.round(v * 10) / 10)}${unit || ''}</span>`;
+  };
+  const lc =
+    LASTCHG && LASTCHG.sel === S.sel && performance.now() - LASTCHG.t < 2500 ? LASTCHG.st : null;
+  const fl = (k, v, pct, inv) => {
+    if (!lc) return '';
+    const dv = v - lc[k];
+    if (Math.abs(dv) < (pct ? 0.005 : 0.05)) return '';
+    const good = inv ? dv < 0 : dv > 0;
+    return `<em class="chg ${good ? 'up' : 'dn'}">${dv > 0 ? '+' : '−'}${pct ? Math.round(Math.abs(dv) * 100) : Math.abs(Math.round(dv * 10) / 10)}</em>`;
+  };
+  if (TRAYCAT !== 'add' && !MOD[TRAYCAT]) TRAYCAT = 'frame';
+  const tc = TRAYCAT;
+  let h = `<div class="edhead"><input id="dname" class="dname" maxlength="16" aria-label="Navn på design" value="${esc(d.name)}">
+  <button class="ghost sm" data-act="dup" ${S.designs.length >= MAXD ? 'disabled' : ''}>Dupliser</button>
+  <button class="ghost sm" data-act="undo" ${HIST.length ? '' : 'disabled'}>Angre</button>
+  ${S.designs.length > 1 ? (delAsk === S.sel ? `<button class="ghost sm" data-act="del" style="color:var(--red);border-color:var(--red)">Bekreft sletting</button>` : `<button class="ghost sm" data-act="delask">Slett</button>`) : ''}</div>
+ <div class="build"><div class="bl">`;
+  const fd = Math.max(2.4, Math.min(9, 320 / Math.max(1, st.speed))).toFixed(1);
+  h += `<div class="stage${FLY ? ' fly' : ''}" id="stage" style="--fd:${fd}s"><div class="mat" aria-hidden="true"></div><div class="dr" id="stdr">${droneSVG(d.m, 'var(--blue)', true, true)}</div><div class="tring" id="tring" hidden></div><div class="slotlbl" id="slotlbl" hidden></div>
+  ${FLY ? `<span class="flyinfo">Fart ${st.speed} · flytid ${st.end} s</span>` : ''}<span class="tag">${MOD.frame[d.m.frame].n} skrog · festepunkter ${ads.length} av ${nsl}</span><button class="ghost sm flybtn" data-act="fly" aria-pressed="${FLY}">${FLY ? 'Land' : 'Prøvefly'}</button></div>
+  <div class="price"><span><b>${fmt(st.cost)}</b> kr${dl(st.cost, cs ? cs.cost : 0, '', true)}${fl('cost', st.cost, false, true)}</span><span><b>${st.time}</b> t${dl(st.time, cs ? cs.time : 0, '', true)}${fl('time', st.time, false, true)}</span><span><b>${st.chips}</b> brikker${dl(st.chips, cs ? cs.chips : 0, '', true)}${fl('chips', st.chips, false, true)}</span></div>`;
+  const bars = [
+    ['Fart', 'speed', 165, ''],
+    ['Struktur', 'hp', 105, ''],
+    ['Sensor', 'rng', 270, ''],
+    ['Presisjon', 'acc', 1, '%'],
+    ['Unnvikelse', 'ev', 0.4, '%'],
+    ['Flytid', 'end', 190, ' s'],
+  ];
+  h +=
+    `<div class="statbox">` +
+    bars
+      .map(([n, k, max, u]) => {
+        const v = st[k],
+          pct = u === '%',
+          txt = pct ? Math.round(v * 100) + '%' : v + u;
+        return `<div class="stat"><span>${n}</span><span class="tr"><i style="width:${Math.max(3, Math.min(100, (v / max) * 100))}%"></i>${cs ? `<u style="left:calc(${Math.min(100, (cs[k] / max) * 100)}% - 1px)"></u>` : ''}</span><span>${txt}${dl(v, cs ? cs[k] : 0, '', false, pct)}${fl(k, v, pct)}</span></div>`;
+      })
+      .join('') +
+    (cs
+      ? `<p class="muted" style="margin:4px 0 0;font-size:12px">Oransje strek viser ${esc(cd.name)}.</p>`
+      : '') +
+    `</div></div><div class="br">`;
+  h += `<div class="tray"><div class="trtabs" role="tablist" aria-label="Deler">${TCATS.map(([c, l]) => `<button role="tab" data-act="tcat" data-c="${c}" aria-selected="${c === tc}">${l}${c === 'add' ? ` <small>${ads.length}/${nsl}</small>` : ''}</button>`).join('')}</div><div class="parts">`;
+  if (tc === 'add') {
+    const full = ads.length >= nsl;
+    h += Object.keys(ADD)
+      .map((k) => {
+        const A = ADD[k],
+          n = ads.filter((x) => x === k).length,
+          dis = full || n >= 2;
+        return `<button class="part" data-act="addon" data-c="add" data-k="${k}" aria-pressed="${n > 0}"${dis ? ' aria-disabled="true"' : ''}><span class="pic">${partIcon('add', k)}</span><b>${A.n}</b><small>${A.c} kr</small><small class="eff">${esc(A.d)}</small>${n ? `<i class="cnt">×${n}</i>` : ''}</button>`;
+      })
+      .join('');
+  } else {
+    const M = MOD[tc];
+    h += Object.keys(M)
+      .map((k) => {
+        const on = d.m[tc] === k;
+        return `<button class="part" data-act="mod" data-c="${tc}" data-k="${k}" aria-pressed="${on}"><span class="pic">${partIcon(tc, k)}</span><b>${M[k].n}</b><small>${M[k].c} kr${M[k].ch ? ' · brikke' : ''}</small><small class="eff">${on ? 'Montert' : partDelta(d.m, tc, k, st)}</small></button>`;
+      })
+      .join('');
+  }
+  h += `</div><p class="trdesc">${tc === 'add' ? `Festepunkter: ${ads.length} av ${nsl} i bruk. Samme del kan monteres høyst to ganger. ${ads.length ? 'Trykk på en montert del på dronen for å ta den av.' : ''}` : esc(MOD[tc][d.m[tc]].d)}</p><p class="trhelp">${TOUCH ? 'Dra en del opp på dronen, eller trykk på den.' : 'Dra en del over på dronen, eller klikk på den.'} Trykk på dronen for å velge del.</p></div>`;
+  h +=
+    `<div class="info">` +
+    synOf(d.m)
+      .map(
+        (x) =>
+          `<div class="syn"><span aria-hidden="true">★</span><div><b>Kombinasjon: ${x.n}.</b> ${esc(x.d)}</div></div>`,
+      )
+      .join('');
+  if (S.designs.length > 1)
+    h += `<label class="cmp">Sammenlign med <select id="cmp"><option value="-1">ingen</option>${S.designs.map((x, i) => (i === S.sel ? '' : `<option value="${i}" ${i === S.cmp ? 'selected' : ''}>${esc(x.name)}</option>`)).join('')}</select></label>`;
+  const H2 = hints(d, st);
+  h += `<ul class="hints">${H2.length ? H2.map((x) => `<li>${esc(x)}</li>`).join('') : '<li class="ok">Ingen åpenbare svakheter. Prøv den i testbanen under.</li>'}</ul>`;
+  if (canOrder(d.m.weapon))
+    h += `<div class="mod"><h3>Ordre</h3><div class="opts">${['attack', 'hunt', 'guard'].map((k) => `<button class="opt" data-act="order" data-k="${k}" aria-pressed="${d.order === k}"><b>${ORDERS[k][0]}</b></button>`).join('')}</div><p>${ORDERS[d.order][1]}</p></div>`;
+  else
+    h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">${d.m.weapon === 'bomb' ? 'Bombetokt: flyr mot nærmeste luftvern, deretter basen, og drar hjem når bombene er sluppet.' : 'Støtte: følger egne droner og holder seg unna fiendens kanoner.'}</p></div>`;
+  h += `</div></div></div>`;
+  $('editor').innerHTML = h;
+  if (PENDFX && performance.now() - PENDFX.t < 900) {
+    const P = PENDFX;
+    PENDFX = null;
+    const pos = P.c === 'add' ? hardpts(d.m)[P.i] || [0, 0] : slotPos(d.m, P.c);
+    requestAnimationFrame(() => burst(pos));
+  }
+}
+export function uniqueName(base) {
+  const used = S.designs.map((d) => d.name);
+  if (!used.includes(base)) return base;
+  for (const s of ['B', 'C', 'D', 'E', 'F', 'G', 'H']) {
+    const n = (base.length > 13 ? base.slice(0, 13) : base) + ' ' + s;
+    if (!used.includes(n)) return n;
+  }
+  return base + ' ' + (S.designs.length + 1);
+}
+export function freshName() {
+  const used = S.designs.map((d) => d.name);
+  return NAMES.find((x) => !used.includes(x)) || 'Drone ' + (S.designs.length + 1);
+}
