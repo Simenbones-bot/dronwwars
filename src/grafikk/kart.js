@@ -1,0 +1,343 @@
+/**
+ * Lerretet og det topografiske kartet: høydekoter, elv, vei og skog, og
+ * omregning mellom kartet og skjermen. På stående telefon roteres kartet.
+ */
+
+import { C, colors, RGB, rgba } from './farger.js';
+import { draw } from './slagmark.js';
+import { $ } from '../grensesnitt/hjelpere.js';
+import { B } from '../kamp/kamp.js';
+import { H, W } from '../kamp/simulering.js';
+import { FREE } from '../kampanje/kampanje.js';
+import { S } from '../lagring/lagring.js';
+
+const cv = $('cv');
+export const ctx = cv.getContext('2d');
+export let K = 1;
+export let DPR = 1;
+export let OX = 0;
+export let OY = 0;
+export let terr = null;
+export function setTerr(v) {
+  return (terr = v);
+}
+export let dec = null;
+export let dctx = null;
+let RX0 = 505;
+let RP = 0;
+export let TS = null;
+const riverX = (y) => RX0 + Math.sin(y / 70 + RP) * 26 + Math.sin(y / 23 + RP * 2) * 6;
+export function tseed() {
+  return S.op < FREE
+    ? 4242 + S.op * 977
+    : S.op === FREE
+      ? 777 + S.free.foe * 31 + S.free.size * 7
+      : 3001 + (S.run.seed % 997) + S.run.round * 131;
+}
+export const curTSeed = () => (B && B.tseed ? B.tseed : tseed());
+/* Stående telefon: kartet roteres, egen base nederst og fienden øverst. */
+export let ROT = false;
+export function baseM(sx, sy) {
+  sx = sx || 0;
+  sy = sy || 0;
+  return ROT
+    ? [0, -K * DPR, K * DPR, 0, (OX + sy * K) * DPR, (OY + (W - sx) * K) * DPR]
+    : [K * DPR, 0, 0, K * DPR, (OX + sx * K) * DPR, (OY + sy * K) * DPR];
+}
+export function toScr(x, y) {
+  return ROT ? [OX + y * K, OY + (W - x) * K] : [OX + x * K, OY + y * K];
+}
+export function toWorld(px, py) {
+  return ROT ? [W - (py - OY) / K, (px - OX) / K] : [(px - OX) / K, (py - OY) / K];
+}
+export function tx(c, fn, str, x, y) {
+  if (!ROT) return c[fn](str, x, y);
+  c.save();
+  c.translate(x, y);
+  c.rotate(Math.PI / 2);
+  c[fn](str, 0, 0);
+  c.restore();
+}
+export function resize() {
+  const f = $('field'),
+    r = f.getBoundingClientRect();
+  if (!r.width) return;
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  const nw = Math.round(r.width * DPR),
+    nh = Math.round(r.height * DPR),
+    rot = r.height > r.width * 1.08;
+  if (terr && nw === cv.width && nh === cv.height && rot === ROT) {
+    draw();
+    return;
+  }
+  const old = rot === ROT ? dec : null;
+  ROT = rot;
+  f.classList.toggle('portrait', ROT);
+  cv.width = nw;
+  cv.height = nh;
+  if (ROT) {
+    const it = 76,
+      ib = 26,
+      ah = Math.max(60, r.height - it - ib);
+    K = Math.min(r.width / H, ah / W);
+    OX = (r.width - H * K) / 2;
+    OY = it + (ah - W * K) / 2;
+  } else {
+    K = Math.min(r.width / W, r.height / H);
+    OX = (r.width - W * K) / 2;
+    OY = (r.height - H * K) / 2;
+  }
+  colors();
+  terr = terrain();
+  newDecals(old);
+  draw();
+}
+export function newDecals(keep) {
+  dec = document.createElement('canvas');
+  dec.width = cv.width || 1;
+  dec.height = cv.height || 1;
+  dctx = dec.getContext('2d');
+  if (keep && keep.width) dctx.drawImage(keep, 0, 0, dec.width, dec.height);
+  dctx.setTransform(...baseM());
+}
+export function terrain() {
+  const t = document.createElement('canvas');
+  t.width = cv.width;
+  t.height = cv.height;
+  const g = t.getContext('2d');
+  g.fillStyle = C.bg;
+  g.fillRect(0, 0, t.width, t.height);
+  g.setTransform(...baseM());
+  const SEED = curTSeed();
+  TS = SEED;
+  RX0 = SEED === 4242 ? 505 : 470 + (SEED % 70);
+  RP = SEED === 4242 ? 0 : (SEED % 628) / 100;
+  let s = SEED;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const hills = [];
+  for (let i = 0; i < 10; i++)
+    hills.push({
+      x: 120 + r() * 760,
+      y: 30 + r() * 500,
+      r: 60 + r() * 120,
+      h: 0.5 + r() * 0.7,
+    });
+  const GX = 200,
+    GY = 112,
+    cw = W / GX,
+    ch = H / GY,
+    hf = new Float32Array((GX + 1) * (GY + 1));
+  let mn = 1e9,
+    mx = -1e9;
+  for (let j = 0; j <= GY; j++)
+    for (let i = 0; i <= GX; i++) {
+      const x = i * cw,
+        y = j * ch;
+      let v = 0.12 * Math.sin(x / 95 + 1) * Math.cos(y / 80) + 0.06 * Math.sin(x / 37 + y / 53);
+      for (const q of hills)
+        v += q.h * Math.exp(-((x - q.x) ** 2 + ((y - q.y) * 1.25) ** 2) / (q.r * q.r));
+      const rv = Math.abs(x - riverX(y));
+      if (rv < 60) v -= 0.25 * (1 - rv / 60);
+      hf[j * (GX + 1) + i] = v;
+      mn = Math.min(mn, v);
+      mx = Math.max(mx, v);
+    }
+  for (let i = 0; i < hf.length; i++) hf[i] = (hf[i] - mn) / (mx - mn);
+  const sc = document.createElement('canvas');
+  sc.width = GX;
+  sc.height = GY;
+  const sg = sc.getContext('2d'),
+    img = sg.createImageData(GX, GY),
+    lo = RGB.map,
+    hi = RGB.hi;
+  for (let j = 0; j < GY; j++)
+    for (let i = 0; i < GX; i++) {
+      const idx = j * (GX + 1) + i,
+        h = hf[idx],
+        dx = hf[idx + 1] - hf[Math.max(0, idx - 1)],
+        dy = hf[idx + GX + 1] - hf[Math.max(0, idx - GX - 1)];
+      const sh = Math.max(0.9, Math.min(1.07, 1 + (-dx - dy) * 2.2)),
+        o = (j * GX + i) * 4;
+      for (let c = 0; c < 3; c++)
+        img.data[o + c] = Math.min(255, (lo[c] + (hi[c] - lo[c]) * h) * sh);
+      img.data[o + 3] = 255;
+    }
+  sg.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(sc, 0, 0, W, H);
+  [
+    [150, 60, 70, 90, 0.3],
+    [130, 400, 90, 70, -0.2],
+    [790, 80, 80, 70, 0.25],
+    [800, 420, 80, 80, -0.3],
+  ].forEach(([x, y, w, h2, a]) => {
+    g.save();
+    g.translate(x + w / 2, y + h2 / 2);
+    g.rotate(a);
+    g.fillStyle = C.field;
+    g.fillRect(-w / 2, -h2 / 2, w, h2);
+    g.strokeStyle = rgba('contour', 0.6);
+    g.lineWidth = 0.6;
+    for (let k = -w / 2 + 4; k < w / 2; k += 5) {
+      g.beginPath();
+      g.moveTo(k, -h2 / 2);
+      g.lineTo(k, h2 / 2);
+      g.stroke();
+    }
+    g.restore();
+  });
+  const lv = [];
+  for (let l = 0.08; l < 1; l += 0.08) lv.push(l);
+  lv.forEach((L, li) => {
+    g.beginPath();
+    for (let j = 0; j < GY; j++)
+      for (let i = 0; i < GX; i++) {
+        const a = hf[j * (GX + 1) + i],
+          b = hf[j * (GX + 1) + i + 1],
+          c = hf[(j + 1) * (GX + 1) + i + 1],
+          d = hf[(j + 1) * (GX + 1) + i];
+        const idx = (a > L ? 8 : 0) | (b > L ? 4 : 0) | (c > L ? 2 : 0) | (d > L ? 1 : 0);
+        if (idx === 0 || idx === 15) continue;
+        const x = i * cw,
+          y = j * ch,
+          f = (p, q) => (L - p) / (q - p);
+        const T = [x + cw * f(a, b), y],
+          R = [x + cw, y + ch * f(b, c)],
+          Bt = [x + cw * f(d, c), y + ch],
+          Lf = [x, y + ch * f(a, d)];
+        const seg = {
+          1: [Lf, Bt],
+          2: [Bt, R],
+          3: [Lf, R],
+          4: [T, R],
+          5: [Lf, T, Bt, R],
+          6: [T, Bt],
+          7: [Lf, T],
+          8: [Lf, T],
+          9: [T, Bt],
+          10: [T, R, Lf, Bt],
+          11: [T, R],
+          12: [Lf, R],
+          13: [R, Bt],
+          14: [Lf, Bt],
+        }[idx];
+        for (let k = 0; k < seg.length; k += 2) {
+          g.moveTo(seg[k][0], seg[k][1]);
+          g.lineTo(seg[k + 1][0], seg[k + 1][1]);
+        }
+      }
+    g.strokeStyle = C.contour;
+    g.lineWidth = ((li % 4 === 3 ? 1.3 : 0.65) / K) * Math.min(1, K * 1.6);
+    g.globalAlpha = li % 4 === 3 ? 0.9 : 0.6;
+    g.stroke();
+  });
+  g.globalAlpha = 1;
+  const fh = (x, y) => {
+    const i = Math.min(GX, Math.max(0, Math.round(x / cw))),
+      j = Math.min(GY, Math.max(0, Math.round(y / ch)));
+    return hf[j * (GX + 1) + i];
+  };
+  for (let n = 0; n < 1400; n++) {
+    const x = r() * W,
+      y = r() * H,
+      h = fh(x, y),
+      nz = Math.sin(x / 41) + Math.sin(y / 33 + x / 90) + Math.sin(x / 17 - y / 29) * 0.5;
+    if (x < 175 || x > 825 || Math.abs(x - riverX(y)) < 24 || h < 0.3 || h > 0.85 || nz < 0.9)
+      continue;
+    const rr = 2.4 + r() * 2.6;
+    g.fillStyle = rgba('forest', 0.75);
+    g.beginPath();
+    g.arc(x, y, rr, 0, 6.29);
+    g.fill();
+    g.fillStyle = rgba('ink', 0.12);
+    g.beginPath();
+    g.arc(x + rr * 0.35, y + rr * 0.35, rr * 0.6, 0, 6.29);
+    g.fill();
+  }
+  const rp = () => {
+    g.beginPath();
+    for (let y = -10; y <= H + 10; y += 6) {
+      const x = riverX(y);
+      y < 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+    }
+  };
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  rp();
+  g.strokeStyle = C.bank;
+  g.lineWidth = 20;
+  g.stroke();
+  rp();
+  g.strokeStyle = C.river;
+  g.lineWidth = 11;
+  g.stroke();
+  rp();
+  g.strokeStyle = rgba('panel', 0.45);
+  g.lineWidth = 1.2;
+  g.setLineDash([10, 14]);
+  g.stroke();
+  g.setLineDash([]);
+  const pts = [
+    [92, 280],
+    [200, 318],
+    [330, 260],
+    [440, 296],
+    [riverX(300), 300],
+    [575, 304],
+    [680, 250],
+    [800, 300],
+    [908, 280],
+  ];
+  const road = () => {
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx2 = (pts[i][0] + pts[i + 1][0]) / 2,
+        my2 = (pts[i][1] + pts[i + 1][1]) / 2;
+      g.quadraticCurveTo(pts[i][0], pts[i][1], mx2, my2);
+    }
+    g.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+  };
+  road();
+  g.strokeStyle = C.roadedge;
+  g.lineWidth = 8;
+  g.stroke();
+  road();
+  g.strokeStyle = C.road;
+  g.lineWidth = 5.5;
+  g.stroke();
+  road();
+  g.strokeStyle = rgba('roadedge', 0.7);
+  g.lineWidth = 0.7;
+  g.setLineDash([6, 6]);
+  g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = C.roadedge;
+  g.fillRect(riverX(300) - 17, 295, 34, 10);
+  g.fillStyle = C.road;
+  g.fillRect(riverX(300) - 17, 296.5, 34, 7);
+  g.strokeStyle = rgba('ink', 0.08);
+  g.lineWidth = 0.6 / K;
+  for (let x = 100; x < W; x += 100) {
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x, H);
+    g.stroke();
+  }
+  for (let y = 80; y < H; y += 100) {
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(W, y);
+    g.stroke();
+  }
+  g.fillStyle = rgba('ink', 0.4);
+  g.font = `600 ${(11 / K) * Math.min(1, K * 1.4)}px Barlow,sans-serif`;
+  g.textAlign = 'center';
+  'ABCDEFGHIJ'
+    .split('')
+    .forEach((l, i) => tx(g, 'fillText', l, 50 + i * 100, ROT ? H - 12 : H - 6));
+  g.strokeStyle = rgba('ink', 0.25);
+  g.lineWidth = 1.2 / K;
+  g.strokeRect(0, 0, W, H);
+  return t;
+}

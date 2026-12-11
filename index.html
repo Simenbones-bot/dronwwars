@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dronefabrikken</title>
+<meta name="description" content="Et strategispill der du bygger droner ved å dra deler og tilleggsdeler på dem i et verksted, bestiller dem i en fabrikk innenfor budsjett, tid og brikker, og ser dem kjempe på et topografisk kart. Laget for mobil med faner nederst og stående slagmark. Kampanje, dagens oppdrag, fremstøt, testbane, forskning og etterrapport.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="top band"><div class="wrap">
+ <div class="brand"><h1>Dronefabrikken</h1><p class="sub"><span class="subtxt">Design, produser, kjemp og tilpass deg fienden. </span></p></div>
+ <nav class="pips" id="pips" aria-label="Kampanje"></nav>
+</div></header>
+
+<nav class="navbar band" aria-label="Faner"><div class="wrap">
+ <div class="tabs" role="tablist" id="tabs"></div>
+ <div class="res" id="res"></div>
+</div></nav>
+
+<!-- KAMP -->
+<section class="view band" id="v-kamp"><div class="wrap">
+ <div class="card intro" id="intro" hidden></div>
+ <div class="arena">
+  <div class="field" id="field">
+   <canvas id="cv" aria-label="Slagmark"></canvas>
+   <div class="hud">
+    <div class="hp me"><div class="row"><b>Din base</b><span id="hpMe">100 %</span></div><div class="bar"><i id="barMe"></i></div><div class="row muted" style="font-size:12px"><span>I lufta</span><span id="cntMe">0</span></div></div>
+    <div class="mid"><div class="clock" id="clock">0:00</div><div class="mom" id="mom" title="Styrkebalanse: blått er deg, rødt er fienden"><i></i></div></div>
+    <div class="hp foe"><div class="row"><b>Fienden</b><span id="hpFoe">100 %</span></div><div class="bar"><i id="barFoe"></i></div><div class="row muted" style="font-size:12px"><span>I lufta</span><span id="cntFoe">?</span></div></div>
+   </div>
+   <ul class="feed" id="feed"></ul>
+   <div class="orderbar" id="orderbar"></div>
+   <div class="tip" id="tip" hidden></div>
+   <div class="pickhint" id="pickhint" hidden></div>
+   <div id="titleslot"></div>
+   <div class="pop" id="pop" aria-hidden="true"></div>
+   <div class="coach" id="coach" hidden></div>
+   <div class="endcard" id="endcard" hidden></div>
+  </div>
+  <aside class="rail">
+   <div class="card" id="opcard"></div>
+   <div class="card ctrls" id="ctrls"></div>
+   <div class="card" id="forcecard"></div>
+  </aside>
+ </div>
+</div></section>
+
+<!-- VERKSTED -->
+<section class="view band" id="v-verksted" hidden><div class="wrap shop">
+ <aside><div class="card"><h2>Dine design</h2><div class="lib" id="lib"></div></div></aside>
+ <div>
+  <div class="card" id="editor"></div>
+  <div class="card bench" id="bench"></div>
+ </div>
+</div></section>
+
+<!-- FABRIKK -->
+<section class="view band" id="v-fabrikk" hidden><div class="wrap fab">
+ <div class="card" id="orders"></div>
+ <div class="card" id="fabside"></div>
+</div></section>
+
+<!-- FORSKNING -->
+<section class="view band" id="v-forskning" hidden><div class="wrap" style="display:grid;gap:18px;padding-bottom:40px">
+ <div class="card" id="research"></div>
+ <div class="card" id="syncard"></div>
+ <div class="card" id="achcard"></div>
+</div></section>
+
+<!-- RAPPORT -->
+<section class="view band" id="v-rapport" hidden><div class="wrap" style="padding-bottom:40px"><div class="card" id="reportCard"></div></div></section>
+
+<footer class="band foot"><div class="wrap"><span>Betaversjon. Alle verdier er spillmekanikk, ikke ekte tekniske data. Snarveier i kamp: mellomrom for pause, 1, 2 og 4 for fart, F, T og A for ordrer, R for reserven.</span><button class="linkbtn" data-act="reset" id="resetBtn">Start kampanjen på nytt</button></div></footer>
+<span id="probe" aria-hidden="true"></span>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

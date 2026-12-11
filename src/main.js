@@ -1,0 +1,67 @@
+/**
+ * Inngangen til spillet: laster stilark og moduler, henter lagret fremgang og
+ * tegner alt for første gang.
+ */
+
+import './styles/base.css';
+import './styles/fonter.css';
+import './styles/spill.css';
+// Moduler som registrerer hendelseslyttere når de lastes.
+import './verksted/dra.js';
+import './grensesnitt/hendelser.js';
+import { discover, renderSyn } from './forskning/forskning.js';
+import { colors } from './grafikk/farger.js';
+import { resize, setTerr, terr, terrain } from './grafikk/kart.js';
+import { draw } from './grafikk/slagmark.js';
+import { renderAll, renderNav, TABS } from './grensesnitt/faner.js';
+import { $ } from './grensesnitt/hjelpere.js';
+import { hud, PICKTXT } from './kamp/kamp.js';
+import { renderReport } from './kamp/rapport.js';
+import { enemy } from './kampanje/kampanje.js';
+import { fresh, KEY, migrate, S, save, setS, valid } from './lagring/lagring.js';
+import { renderEditor, renderLib } from './verksted/verksted.js';
+
+function start() {
+  setS(null);
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY));
+    if (valid(v)) setS(v);
+  } catch (e) {}
+  if (!S) setS(fresh());
+  migrate();
+  enemy();
+  setTimeout(() => {
+    discover();
+    save();
+    renderSyn();
+    renderLib();
+    renderEditor();
+    renderNav();
+  }, 900);
+  const h = location.hash.slice(1);
+  if (TABS.some((x) => x[0] === h)) S.tab = h;
+  if (S.tab === 'rapport') S.tab = 'kamp';
+  TABS.forEach(([k]) => {
+    $('v-' + k).hidden = k !== S.tab;
+  });
+  const ro = new ResizeObserver(() => resize());
+  ro.observe($('field'));
+  const re = () => {
+    colors();
+    setTerr(terrain());
+    draw();
+  };
+  try {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', re);
+  } catch (e) {}
+  if (document.fonts)
+    document.fonts.ready.then(() => {
+      if (terr) re();
+    });
+  $('pickhint').textContent = PICKTXT;
+  renderAll();
+  renderReport();
+  hud();
+}
+
+start();
