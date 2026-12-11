@@ -13,6 +13,7 @@ import { newRep, renderAll, renderNav, setNewRep, setTab, syncBody } from '../gr
 import { $, clone, esc, mmss, MQ, RM, TOUCH } from '../grensesnitt/hjelpere.js';
 import { audioInit, sfx } from '../grensesnitt/lyd.js';
 import { toast } from '../grensesnitt/varsler.js';
+import { newParts, partName } from '../verksted/deler.js';
 import { hover, nameOf, renderTip, setHover } from '../grensesnitt/verktoytips.js';
 import { renderCmds, renderCtrls, renderEnd } from './kontroller.js';
 import { FEED, onEv, renderFeed, setFEED } from './logg.js';
@@ -483,7 +484,11 @@ function done() {
           had = S.stars[S.op] || 0;
         S.stars[S.op] = Math.max(had, st);
         if (st > had) toast(st + ' av 3 stjerner', `Du fikk ${st - had} nye forskningspoeng.`);
+        const lv0 = S.unlocked;
         if (S.unlocked <= S.op + 1) S.unlocked = Math.min(OPS.length, S.op + 2);
+        const np = S.allParts ? [] : newParts(lv0, S.unlocked);
+        if (np.length)
+          toast('Nye deler i verkstedet', np.map(([c, k]) => partName(c, k)).join(', ') + '.');
         if (st === 3) award('star3');
         if (S.op === OPS.length - 1) award('camp');
       }

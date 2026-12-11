@@ -43,7 +43,7 @@ import { renderCtrls, renderEnd, wargame } from '../kamp/kontroller.js';
 import { renderReport } from '../kamp/rapport.js';
 import { shareDaily } from '../kampanje/dagens.js';
 import { AUG } from '../kampanje/fremstot.js';
-import { goOp, opKey, renderOp } from '../kampanje/kampanje.js';
+import { goOp, opKey, partLvl, renderOp } from '../kampanje/kampanje.js';
 import { renderIntro, tut } from '../kampanje/skole.js';
 import {
   fresh,
@@ -59,7 +59,7 @@ import {
   snap,
   undo,
 } from '../lagring/lagring.js';
-import { blankM, complete, stats } from '../verksted/deler.js';
+import { blankM, complete, lockedIn, stats } from '../verksted/deler.js';
 import { benchFleets, renderBench, runBench, setTR, TR } from '../verksted/testbane.js';
 import {
   addOn,
@@ -124,6 +124,10 @@ document.addEventListener('click', (e) => {
     setShowTpl(!showTpl);
     renderLib();
   } else if (a === 'tpl') {
+    if (lockedIn(TPL[i][2], partLvl()).length) {
+      toast('Malen er ikke åpen ennå', 'Den bruker deler du låser opp senere i kampanjen.');
+      return;
+    }
     tut('design');
     snap();
     const T = TPL[i];

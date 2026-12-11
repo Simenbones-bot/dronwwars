@@ -273,6 +273,12 @@ export function enemy() {
     fleet: scaleFleet(e.fleet, k),
   };
 }
+/* Hvor langt spilleren har kommet, for delene som låses opp. Dagens oppdrag er
+   likt for alle, så der er alle deler åpne. */
+export const partLvl = () => (S.allParts || S.op === DAILY ? 99 : S.unlocked);
+/** Teksten som sier hva som låser opp en del. */
+export const unlockTxt = (lvl) =>
+  'Låses opp når du vinner ' + (OPS[lvl - 2] ? '«' + OPS[lvl - 2].n + '»' : 'kampanjen');
 export const upOn = () => S.op < FREE || S.op === ENDLESS;
 function myUp() {
   const u = upOn() ? S.up : {},

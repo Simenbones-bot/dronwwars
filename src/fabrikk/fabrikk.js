@@ -9,10 +9,10 @@ import { $, esc, fmt, TOUCH } from '../grensesnitt/hjelpere.js';
 import { mode } from '../kamp/kamp.js';
 import { dgen } from '../kampanje/dagens.js';
 import { augs } from '../kampanje/fremstot.js';
-import { DAILY, ENDLESS, op, opKey, upOn } from '../kampanje/kampanje.js';
+import { DAILY, ENDLESS, op, opKey, partLvl, upOn } from '../kampanje/kampanje.js';
 import { ruleCheck } from '../kampanje/operasjoner.js';
 import { HIST, S } from '../lagring/lagring.js';
-import { complete, stats } from '../verksted/deler.js';
+import { complete, lockedIn, partName, stats } from '../verksted/deler.js';
 import { role } from '../verksted/verksted.js';
 
 export function fleet() {
@@ -57,19 +57,38 @@ export function limits() {
     chips: c,
   };
 }
+/** Tekst om et design i ordre bruker deler som ikke er låst opp, ellers ''. */
+function lockCheck(F) {
+  const lv = partLvl();
+  for (const d of F.designs) {
+    const l = lockedIn(d.m, lv);
+    if (l.length)
+      return `«${d.name}» har deler som ikke er låst opp ennå (${l.map(([c, k]) => partName(c, k).toLowerCase()).join(', ')}). Bytt dem i verkstedet.`;
+  }
+  return '';
+}
 export function check() {
-  const t = totals(fleet()),
+  const F = fleet(),
+    t = totals(F),
     o = limits(),
-    rv = S.op === DAILY ? ruleCheck(dgen().rule, fleet()) : '';
+    rv = S.op === DAILY ? ruleCheck(dgen().rule, F) : '',
+    lk = lockCheck(F);
   return {
     t,
     rv,
+    lk,
     over: {
       c: t.credits > o.budget,
       h: t.hours > o.hours,
       ch: t.chips > o.chips,
     },
-    ok: t.credits <= o.budget && t.hours <= o.hours && t.chips <= o.chips && t.drones > 0 && !rv,
+    ok:
+      t.credits <= o.budget &&
+      t.hours <= o.hours &&
+      t.chips <= o.chips &&
+      t.drones > 0 &&
+      !rv &&
+      !lk,
   };
 }
 export function maxFit(st, left) {
@@ -124,6 +143,7 @@ export function renderFabSide() {
   if (S.ic && S.ic.key === opKey())
     h += `<p class="muted" style="margin:-8px 0 8px;font-size:13px">80 kr er brukt på etterretning.</p>`;
   h += `<p class="muted">${c.t.drones} droner i ordre. ${c.over.ch ? 'Brikker er flaskehalsen: radar, autonomi, jammere og noen forsvar krever dem.' : c.over.h ? 'Fabrikken rekker ikke å bygge alt. Enklere design går raskere.' : c.over.c ? 'Over budsjett.' : 'Ubrukte ressurser går tapt.'}</p>`;
+  if (c.lk) h += `<p class="warn">${esc(c.lk)}</p>`;
   if (S.op === DAILY) {
     const x = dgen();
     h += `<div class="rulebox"><b>Dagens regel: ${esc(x.rn)}</b><span>${c.rv ? esc(c.rv) : esc(x.rd)}</span></div>`;

@@ -221,6 +221,35 @@ export function defOrder(wp) {
 export function canOrder(wp) {
   return wp === 'kami' || wp === 'mg' || wp === 'intc';
 }
+/* Deler som låses opp gjennom kampanjen. Tallet er hvor mange operasjoner som
+   må være åpne (S.unlocked): 2 betyr etter seier i operasjon 1, og så videre.
+   Deler som ikke står her, er åpne fra start. */
+export const UNLOCK = {
+  frame: { heavy: 3 },
+  motor: { pow: 3 },
+  sensor: { th: 2, radar: 5 },
+  link: { fiber: 4, auto: 5 },
+  armor: { heavy: 3 },
+  weapon: { intc: 2, jam: 4, bomb: 5, scout: 6 },
+  add: { plate: 2, opt: 3, ecm: 4, gim: 5 },
+};
+export const needLvl = (c, k) => (UNLOCK[c] && UNLOCK[c][k]) || 1;
+/** Delene i et design som krever et høyere nivå enn lvl, som [kategori, nøkkel]. */
+export function lockedIn(m, lvl) {
+  const out = [];
+  for (const [c] of CATS) if (m[c] && needLvl(c, m[c]) > lvl) out.push([c, m[c]]);
+  for (const k of new Set(Array.isArray(m.add) ? m.add : []))
+    if (needLvl('add', k) > lvl) out.push(['add', k]);
+  return out;
+}
+/** Delene som blir åpne når nivået går fra «fra» til «til». */
+export function newParts(fra, til) {
+  const out = [];
+  for (const c in UNLOCK)
+    for (const k in UNLOCK[c]) if (UNLOCK[c][k] > fra && UNLOCK[c][k] <= til) out.push([c, k]);
+  return out;
+}
+export const partName = (c, k) => (c === 'add' ? ADD[k] : MOD[c][k]).n;
 /* Tilleggsdeler monteres på festepunkter. Antall festepunkter følger skroget. */
 export const ADD = {
   bat: {

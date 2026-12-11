@@ -18,7 +18,7 @@ import { audioInit, sfx } from '../grensesnitt/lyd.js';
 import { toast } from '../grensesnitt/varsler.js';
 import { fstats } from '../kamp/simulering.js';
 import { WX } from '../kamp/vaer.js';
-import { curWx } from '../kampanje/kampanje.js';
+import { curWx, partLvl, unlockTxt } from '../kampanje/kampanje.js';
 import { tut } from '../kampanje/skole.js';
 import { HIST, S, snap } from '../lagring/lagring.js';
 import {
@@ -27,7 +27,9 @@ import {
   canOrder,
   CATS,
   defOrder,
+  lockedIn,
   missing,
+  needLvl,
   MOD,
   ORDERS,
   SLOTS,
@@ -235,6 +237,10 @@ function chgMark() {
 export function equip(c, k) {
   const d = S.designs[S.sel];
   if (!d || !MOD[c] || !MOD[c][k] || d.m[c] === k) return false;
+  if (needLvl(c, k) > partLvl()) {
+    toast(MOD[c][k].n + ' er ikke låst opp ennå', unlockTxt(needLvl(c, k)) + '.');
+    return false;
+  }
   tut('design');
   snap();
   chgMark();
@@ -271,6 +277,10 @@ export function addOn(k) {
     a = addsOf(d.m),
     n = SLOTS[d.m.frame];
   if (!ADD[k]) return false;
+  if (needLvl('add', k) > partLvl()) {
+    toast(ADD[k].n + ' er ikke låst opp ennå', unlockTxt(needLvl('add', k)) + '.');
+    return false;
+  }
   if (a.length >= n) {
     toast('Alle festepunkter er i bruk', 'Ta av en del først, eller velg et større skrog.');
     return false;
@@ -436,7 +446,12 @@ export function renderLib() {
   else
     h += `<p class="muted" style="margin:0">Du har ${MAXD} design, som er maks. Slett et for å lage nytt.</p>`;
   if (showTpl)
-    h += `<div><p class="muted" style="margin:6px 0 0">Velg et utgangspunkt:</p><div class="tpls">${TPL.map((t, i) => `<button class="tpl" data-act="tpl" data-i="${i}">${droneSVG(t[2], 'var(--blue)')}<b>${t[0]}</b><small>${t[1]}</small></button>`).join('')}</div></div>`;
+    h += `<div><p class="muted" style="margin:6px 0 0">Velg et utgangspunkt:</p><div class="tpls">${TPL.map(
+      (t, i) => {
+        const lk = lockedIn(t[2], partLvl()).length > 0;
+        return `<button class="tpl${lk ? ' locked' : ''}" data-act="tpl" data-i="${i}"${lk ? ' aria-disabled="true"' : ''}>${droneSVG(t[2], 'var(--blue)')}<b>${t[0]}</b><small>${lk ? 'Har deler som ikke er låst opp ennå.' : t[1]}</small></button>`;
+      },
+    ).join('')}</div></div>`;
   $('lib').innerHTML = h;
 }
 export function renderEditor() {
@@ -503,22 +518,25 @@ export function renderEditor() {
       : '') +
     `</div></div><div class="br">`;
   h += `<div class="tray"><div class="trtabs" role="tablist" aria-label="Deler">${TCATS.map(([c, l]) => `<button role="tab" data-act="tcat" data-c="${c}" aria-selected="${c === tc}">${l}${c === 'add' ? ` <small>${ads.length}/${nsl}</small>` : ''}</button>`).join('')}</div><div class="parts">`;
+  const lvl = partLvl();
   if (tc === 'add') {
     const full = ads.length >= nsl;
     h += Object.keys(ADD)
       .map((k) => {
         const A = ADD[k],
           n = ads.filter((x) => x === k).length,
-          dis = full || n >= 2;
-        return `<button class="part" data-act="addon" data-c="add" data-k="${k}" aria-pressed="${n > 0}"${dis ? ' aria-disabled="true"' : ''}><span class="pic">${partIcon('add', k)}</span><b>${A.n}</b><small>${A.c} kr</small><small class="eff">${esc(A.d)}</small>${n ? `<i class="cnt">×${n}</i>` : ''}</button>`;
+          lk = needLvl('add', k) > lvl,
+          dis = full || n >= 2 || lk;
+        return `<button class="part${lk ? ' locked' : ''}" data-act="addon" data-c="add" data-k="${k}" aria-pressed="${n > 0}"${dis ? ' aria-disabled="true"' : ''}><span class="pic">${partIcon('add', k)}</span><b>${A.n}</b><small>${A.c} kr</small><small class="eff">${lk ? esc(unlockTxt(needLvl('add', k))) : esc(A.d)}</small>${n ? `<i class="cnt">×${n}</i>` : ''}</button>`;
       })
       .join('');
   } else {
     const M = MOD[tc];
     h += Object.keys(M)
       .map((k) => {
-        const on = d.m[tc] === k;
-        return `<button class="part" data-act="mod" data-c="${tc}" data-k="${k}" aria-pressed="${on}"><span class="pic">${partIcon(tc, k)}</span><b>${M[k].n}</b><small>${M[k].c} kr${M[k].ch ? ' · brikke' : ''}</small><small class="eff">${on ? 'Montert' : partDelta(d.m, tc, k, st)}</small></button>`;
+        const on = d.m[tc] === k,
+          lk = !on && needLvl(tc, k) > lvl;
+        return `<button class="part${lk ? ' locked' : ''}" data-act="mod" data-c="${tc}" data-k="${k}" aria-pressed="${on}"${lk ? ' aria-disabled="true"' : ''}><span class="pic">${partIcon(tc, k)}</span><b>${M[k].n}</b><small>${M[k].c} kr${M[k].ch ? ' · brikke' : ''}</small><small class="eff">${on ? 'Montert' : lk ? esc(unlockTxt(needLvl(tc, k))) : partDelta(d.m, tc, k, st)}</small></button>`;
       })
       .join('');
   }

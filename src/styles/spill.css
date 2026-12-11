@@ -1386,6 +1386,12 @@ body.dragging * {
   border-color: var(--blue);
   box-shadow: inset 0 0 0 2px var(--blue);
 }
+.part.locked .eff {
+  color: var(--mute);
+}
+.tpl.locked {
+  opacity: 0.5;
+}
 .part[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
