@@ -790,6 +790,17 @@ h1 {
   text-decoration: underline;
   font-size: 14px;
 }
+/* Lenkeknapper ser små ut, men trykkflaten er større enn teksten. */
+.linkish,
+.linkbtn {
+  position: relative;
+}
+.linkish::after,
+.linkbtn::after {
+  content: "";
+  position: absolute;
+  inset: -12px -6px;
+}
 .verdict {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -1791,6 +1802,39 @@ body.dragging * {
   border-top: 1px solid var(--line);
   padding-top: 14px;
 }
+/* Hurtigtaster er bare nyttige med tastatur. */
+@media (pointer: coarse) {
+  .foot .keys {
+    display: none;
+  }
+}
+.savebox {
+  flex-basis: 100%;
+}
+.savebox summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: var(--ink);
+}
+.savebox p {
+  margin: 0 0 8px;
+}
+.savebox textarea {
+  width: 100%;
+  font: 12px/1.4 ui-monospace, monospace;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  resize: vertical;
+}
+.saveacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 #probe {
   position: absolute;
   width: 0;
@@ -2529,7 +2573,9 @@ body.dragging * {
   .pip {
     flex: 0 0 auto;
     scroll-snap-align: center;
-    min-height: 40px;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
   }
   .pip.cur .lbl {
     display: inline;
@@ -2870,5 +2916,17 @@ body.dragging * {
   }
   100% {
     opacity: 0;
+  }
+}
+
+/* Trykkflater på berøringsskjerm: minst 44 × 44 piksler. Står sist så den
+   overstyrer mindre høyder lenger opp. */
+@media (pointer: coarse) {
+  button:not(.linkish):not(.linkbtn),
+  .savebox summary {
+    min-height: 44px;
+  }
+  .step button {
+    min-width: 44px;
   }
 }

@@ -5,7 +5,7 @@
 
 import { DEF, totals } from './forsvar.js';
 import { defSVG, droneSVG } from '../grafikk/tegninger.js';
-import { $, esc, fmt } from '../grensesnitt/hjelpere.js';
+import { $, esc, fmt, TOUCH } from '../grensesnitt/hjelpere.js';
 import { mode } from '../kamp/kamp.js';
 import { dgen } from '../kampanje/dagens.js';
 import { augs } from '../kampanje/fremstot.js';
@@ -109,7 +109,7 @@ export function renderOrders() {
       return `<div class="line">${droneSVG(d.m, 'var(--blue)')}<div><div class="nm">${esc(d.name)} <span class="muted" style="font-weight:400">${role(d.m)}</span></div><small>${st.cost} kr · ${st.time} t${st.chips ? ' · ' + st.chips + ' brikke' + (st.chips > 1 ? 'r' : '') : ''} per stk${d.count ? ` · sum ${fmt(st.cost * d.count)} kr` : ''}</small></div><div class="qty"><button class="ghost sm rsv" data-act="rsv" data-i="${i}" aria-pressed="${!!d.reserve}" title="Holdes igjen ved basen til du sender den, eller automatisk etter 45 sekunder">Reserve</button><button class="ghost sm" data-act="max" data-i="${i}" title="Fyll med det som er igjen av ressursene">Maks</button><div class="step"><button data-act="qty" data-i="${i}" data-v="-1" aria-label="Færre ${esc(d.name)}">−</button><output>${d.count}</output><button data-act="qty" data-i="${i}" data-v="1" aria-label="Flere ${esc(d.name)}">+</button></div></div></div>`;
     })
     .join('');
-  h += `<p class="muted" style="margin:10px 0 0;font-size:13px"><b>Reserve:</b> design merket som reserve venter ved basen til du sender dem i kampen med tast R, eller automatisk etter 45 sekunder. Da kan du slå til samlet når fienden har brukt kreftene sine.</p>`;
+  h += `<p class="muted" style="margin:10px 0 0;font-size:13px"><b>Reserve:</b> design merket som reserve venter ved basen til du sender dem i kampen ${TOUCH ? 'med knappen «Send reserven»' : 'med tast R'}, eller automatisk etter 45 sekunder. Da kan du slå til samlet når fienden har brukt kreftene sine.</p>`;
   h += `<div class="acts" style="margin-top:12px"><button class="ghost sm" data-act="tab" data-v="verksted">Endre design i verkstedet</button><button class="ghost sm" data-act="clear">Nullstill ordre</button><button class="ghost sm" data-act="undo" ${HIST.length ? '' : 'disabled'}>Angre</button></div>`;
   $('orders').innerHTML = h;
 }

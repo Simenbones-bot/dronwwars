@@ -11,6 +11,9 @@ export function setFEED(v) {
   return (FEED = v);
 }
 export function onEv(e) {
+  // Når reserven sendes inn, kommer det både en ordre og en «res»-hendelse.
+  // Bare «res» har en tekst, så ordren hoppes over.
+  if (e.k === 'cmd' && e.c === 'reserve') return;
   const A = `<span class="${e.s ? 'r' : 'b'}">${esc(e.a || '')}</span>`,
     V = `<span class="${(e.k === 'bat' ? e.s : 1 - e.s) ? 'r' : 'b'}">${esc(e.v)}</span>`;
   let txt =

@@ -45,7 +45,20 @@ import { shareDaily } from '../kampanje/dagens.js';
 import { AUG } from '../kampanje/fremstot.js';
 import { goOp, opKey, renderOp } from '../kampanje/kampanje.js';
 import { renderIntro, tut } from '../kampanje/skole.js';
-import { fresh, HIST, newRunObj, S, save, setHIST, setS, snap, undo } from '../lagring/lagring.js';
+import {
+  fresh,
+  HIST,
+  migrate,
+  newRunObj,
+  readCode,
+  S,
+  save,
+  saveCode,
+  setHIST,
+  setS,
+  snap,
+  undo,
+} from '../lagring/lagring.js';
 import { blankM, complete, stats } from '../verksted/deler.js';
 import { benchFleets, renderBench, runBench, setTR, TR } from '../verksted/testbane.js';
 import {
@@ -359,7 +372,48 @@ document.addEventListener('click', (e) => {
       renderAll();
     } else {
       t.dataset.sure = '1';
-      t.textContent = 'Sikker? Klikk igjen for å tilbakestille';
+      t.textContent = TOUCH
+        ? 'Sikker? Trykk igjen for å tilbakestille'
+        : 'Sikker? Klikk igjen for å tilbakestille';
+    }
+  } else if (a === 'saveExport') {
+    const ta = $('saveCode');
+    ta.value = saveCode();
+    ta.select();
+    const ok = () => toast('Koden er kopiert', 'Lim den inn i et notat og ta vare på den.'),
+      bad = () => toast('Koden er laget', 'Merk teksten i feltet og kopier den selv.');
+    try {
+      navigator.clipboard.writeText(ta.value).then(ok, bad);
+    } catch (e) {
+      bad();
+    }
+  } else if (a === 'saveImport') {
+    const o = readCode($('saveCode').value);
+    if (!o) {
+      toast('Ugyldig kode', 'Lim inn hele koden. Den begynner med DF1.');
+      delete t.dataset.sure;
+      t.textContent = 'Hent fremgang fra kode';
+    } else if (t.dataset.sure) {
+      const snd = S.sound;
+      setS(o);
+      migrate();
+      S.sound = snd;
+      setHIST([]);
+      setTR(null);
+      toRest();
+      save();
+      renderAll();
+      renderReport();
+      setTab('kamp');
+      $('saveCode').value = '';
+      t.textContent = 'Hent fremgang fra kode';
+      delete t.dataset.sure;
+      toast('Fremgangen er hentet', 'Alt fra koden er lagt inn.');
+    } else {
+      t.dataset.sure = '1';
+      t.textContent = TOUCH
+        ? 'Sikker? Dette erstatter fremgangen her. Trykk igjen'
+        : 'Sikker? Dette erstatter fremgangen her. Klikk igjen';
     }
   } else if (a === 'reset') {
     if (t.dataset.sure) {
@@ -377,7 +431,9 @@ document.addEventListener('click', (e) => {
       delete t.dataset.sure;
     } else {
       t.dataset.sure = '1';
-      t.textContent = 'Sikker? Klikk igjen for å nullstille';
+      t.textContent = TOUCH
+        ? 'Sikker? Trykk igjen for å nullstille'
+        : 'Sikker? Klikk igjen for å nullstille';
     }
   }
 });
@@ -470,6 +526,15 @@ fieldEl.addEventListener('pointerleave', (e) => {
   }
 });
 addEventListener('hashchange', () => {
-  const h = location.hash.slice(1);
-  if (h && h !== S.tab) setTab(h, false);
+  const h = location.hash.slice(1) || 'kamp';
+  if (h !== S.tab) setTab(h, false);
+});
+/* Kampen pauses når appen eller fanen legges i bakgrunnen, for eksempel når
+   telefonen ringer eller spilleren bytter app. */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && mode === 'run' && !paused) {
+    setPaused(true);
+    renderCtrls();
+    hud();
+  }
 });

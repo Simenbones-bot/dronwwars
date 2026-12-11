@@ -28,6 +28,10 @@ function start() {
     if (valid(v)) setS(v);
   } catch (e) {}
   if (!S) setS(fresh());
+  // Be nettleseren om å ikke rydde bort lagringen når det blir lite plass.
+  try {
+    navigator.storage.persist().catch(() => {});
+  } catch (e) {}
   migrate();
   enemy();
   setTimeout(() => {
@@ -41,6 +45,14 @@ function start() {
   const h = location.hash.slice(1);
   if (TABS.some((x) => x[0] === h)) S.tab = h;
   if (S.tab === 'rapport') S.tab = 'kamp';
+  // Startes spillet på en annen fane enn kamp, legges kampfanen under i
+  // historikken, så tilbakeknappen fører dit først.
+  try {
+    if (S.tab !== 'kamp') {
+      history.replaceState(null, '', '#kamp');
+      history.pushState({ tab: 1 }, '', '#' + S.tab);
+    }
+  } catch (e) {}
   TABS.forEach(([k]) => {
     $('v-' + k).hidden = k !== S.tab;
   });

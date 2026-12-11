@@ -6,6 +6,10 @@
 <title>Dronefabrikken</title>
 <meta name="description" content="Et strategispill der du bygger droner ved å dra deler og tilleggsdeler på dem i et verksted, bestiller dem i en fabrikk innenfor budsjett, tid og brikker, og ser dem kjempe på et topografisk kart. Laget for mobil med faner nederst og stående slagmark. Kampanje, dagens oppdrag, fremstøt, testbane, forskning og etterrapport.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#dfe2d3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121612" media="(prefers-color-scheme: dark)">
 </head>
 <body>
 <header class="top band"><div class="wrap">
@@ -71,7 +75,12 @@
 <!-- RAPPORT -->
 <section class="view band" id="v-rapport" hidden><div class="wrap" style="padding-bottom:40px"><div class="card" id="reportCard"></div></div></section>
 
-<footer class="band foot"><div class="wrap"><span>Betaversjon. Alle verdier er spillmekanikk, ikke ekte tekniske data. Snarveier i kamp: mellomrom for pause, 1, 2 og 4 for fart, F, T og A for ordrer, R for reserven.</span><button class="linkbtn" data-act="reset" id="resetBtn">Start kampanjen på nytt</button></div></footer>
+<footer class="band foot"><div class="wrap"><span>Betaversjon. Alle verdier er spillmekanikk, ikke ekte tekniske data.<span class="keys"> Snarveier i kamp: mellomrom for pause, 1, 2 og 4 for fart, F, T og A for ordrer, R for reserven.</span></span><button class="linkbtn" data-act="reset" id="resetBtn">Start kampanjen på nytt</button>
+ <details class="savebox"><summary>Ta vare på fremgangen</summary>
+  <p>Fremgangen lagres på denne enheten. Lag en kode og ta vare på den, for eksempel i et notat, før du sletter appen eller bytter telefon. Lim den inn her for å hente fremgangen tilbake.</p>
+  <textarea id="saveCode" rows="3" spellcheck="false" autocomplete="off" aria-label="Kode for fremgangen"></textarea>
+  <div class="saveacts"><button class="ghost sm" data-act="saveExport">Lag kode</button><button class="ghost sm" data-act="saveImport">Hent fremgang fra kode</button></div>
+ </details></div></footer>
 <span id="probe" aria-hidden="true"></span>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 

@@ -444,6 +444,9 @@ export function starsFor(r) {
   if (r.winner !== 0) return 0;
   const ml = r.lostValue[0],
     fl = r.lostValue[1];
+  // En seier der fiendens base står urørt (for eksempel bare på tap) gir høyst
+  // én stjerne. Ellers kan man vinne uten å angripe, bare med avskjærere.
+  if (r.base[1] >= 1) return 1;
   let n = 1;
   if (r.base[0] >= 0.5) n = 2;
   if (r.base[0] >= 0.5 && fl >= 1.5 * ml) n = 3;

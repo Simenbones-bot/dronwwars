@@ -41,6 +41,8 @@ Krav: Node 22.12 eller nyere (samme som Netlify bruker, se `netlify.toml`).
 ```
 index.html              Markup for hele spillet (fanene ligger i samme side)
 public/favicon.svg
+public/manifest.webmanifest  Appmanifest (navn, farger, ikoner) for PWA og app
+public/icons/           Appikoner: ikon.svg er kilden, PNG-ene er laget fra den
 netlify.toml            Byggoppsett for Netlify (test + build, publiser dist/)
 src/
   main.js               Inngang: laster CSS og moduler, henter lagring, starter spillet
@@ -142,12 +144,10 @@ Chromium og Playwright er forhåndsinstallert i skyøkta. Bygg med
 Playwright for å klikke gjennom spillet og ta skjermbilder i mobil- og
 desktopstørrelse. Skjermbilder kan sendes til eieren.
 
-## Kjente feil (fra originalen, ikke rettet ennå)
+## Kjente feil
 
-- «Start kampanjen på nytt»: `fresh()` lager ingen `syn`, så `renderSyn()` kaster
-  `TypeError` (`heat`) og resten av knappens handling (rapport, fane, knappetekst)
-  blir ikke utført før siden lastes på nytt.
-- Når reserven sendes inn, viser kamploggen «Ordre: undefined».
+Ingen kjente feil fra originalen står igjen. Nullstillingen (`syn` i
+`fresh()`) og «Ordre: undefined» i kamploggen er rettet.
 
 ## Publisering (Netlify)
 

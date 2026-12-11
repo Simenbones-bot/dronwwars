@@ -1,9 +1,9 @@
 {
- "data": "a1c1d0a1624f7f20",
+ "data": "682aff5fa4945eb8",
  "kombinasjoner": "2a7966acc417169b",
  "antallKombinasjoner": 1458,
  "egenskaper": "110d5b593c7e8cf5",
- "dagensOppdrag": "03d3efe7cc4d1f4a",
+ "dagensOppdrag": "68efd6ca232374fe",
  "dagensOppdragEksempel": {
   "rule": "noord",
   "rn": "Brutt samband",
@@ -87,9 +87,9 @@
    "hvordan": "base",
    "tid": 34.25000000000019,
    "steg": 685,
-   "slutt": "1d568ec49825c1be",
-   "underveis": "e5c9dfd7733be42d",
-   "uten_ordre": "3793ba6217a25b00"
+   "slutt": "0527f5ecb54a7e67",
+   "underveis": "2a74f6ee9cbbf516",
+   "uten_ordre": "14d7071ee8870036"
   },
   {
    "vinner": 0,

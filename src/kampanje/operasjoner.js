@@ -61,7 +61,7 @@ export const OPS = [
       'Signaletterretning: alt styres over radio.',
     ],
     enemy: {
-      designs: [D('Mygg', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 30)],
+      designs: [D('Mygg', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 22)],
       defs: {
         point: 0,
         area: 0,
