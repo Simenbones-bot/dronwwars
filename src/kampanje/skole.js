@@ -63,8 +63,10 @@ export function renderIntro() {
   el.innerHTML = `<div class="schoolhead"><h2>Rekruttskolen</h2><span class="muted">${n} av ${SCHOOL.length} fullført${all ? '' : ' · gir én utmerkelse'}</span><button class="ghost sm" data-act="intro">${all ? 'Lukk' : 'Skjul'}</button></div><div class="steps">${SCHOOL.map(
     ([k, t, d, tab], i) => {
       const ok = !!S.tut[k],
-        later = !ok && SCHOOL.slice(0, i).filter((x) => !S.tut[x[0]]).length >= 2;
-      return `<div class="s ${ok ? 'ok' : ''}${later ? ' later' : ''}"><b>${ok ? '✓' : i + 1}</b><div><strong>${t}</strong>${d}${tab && !ok ? ` <button class="linkish" data-act="tab" data-v="${tab}">Vis meg</button>` : ''}</div></div>`;
+        before = SCHOOL.slice(0, i).filter((x) => !S.tut[x[0]]).length,
+        later = !ok && before >= 2,
+        next = !ok && before === 0;
+      return `<div class="s ${ok ? 'ok' : ''}${later ? ' later' : ''}${next ? ' next' : ''}"><b>${ok ? '✓' : i + 1}</b><div><strong>${t}</strong>${d}${tab && !ok ? ` <button class="linkish" data-act="tab" data-v="${tab}">Vis meg</button>` : ''}</div></div>`;
     },
   ).join('')}</div>`;
 }

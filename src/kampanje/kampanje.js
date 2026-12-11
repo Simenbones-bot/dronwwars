@@ -335,6 +335,15 @@ export function renderPips() {
     }
   }
 }
+/* Om «Detaljer» i operasjonskortet er åpnet på mobil. Huskes mens siden er åpen. */
+let opMore = false;
+document.addEventListener(
+  'toggle',
+  (e) => {
+    if (e.target.id === 'opmore' && MQ.matches) opMore = e.target.open;
+  },
+  true,
+);
 export function renderOp() {
   const o = op(),
     e = enemy(),
@@ -380,6 +389,10 @@ export function renderOp() {
   }
   const cm = commander(),
     kd = KIND[cm.ai.kind];
+  // På mobil ligger sjef, vær og etterretning bak «Detaljer», så kartet kommer
+  // høyere opp. På større skjermer er de alltid åpne.
+  const more = !MQ.matches || opMore;
+  h += `<details class="opmore" id="opmore"${more ? ' open' : ''}><summary>${esc(cm.n)} · ${esc(W2.n)} · etterretning</summary>`;
   h += `<div class="cmdr">${badge(cm.r, 1)}<div><b>${esc(cm.n)}</b> <span class="k">${kd[0]}</span><q>${esc(cm.q[0])}</q><p>${kd[1]} Har ${cm.ai.n} ${cm.ai.n === 1 ? 'ordre' : 'ordrer'}${cm.ai.res ? ' og holder igjen en reserve' : ''}.</p></div></div>`;
   if (S.op === FREE)
     h += `<div class="pick"><span class="muted">Motstander</span><div class="opts">${FOES.map((n, i) => `<button class="opt" data-act="ffoe" data-i="${i}" aria-pressed="${S.free.foe === i}"><b>${esc(n)}</b></button>`).join('')}</div>
@@ -395,6 +408,7 @@ export function renderOp() {
   h += `<div class="wxrow">${WXI[wx]}<div><b>${W2.n}</b>${esc(W2.d)}</div></div><ul class="intel">${intel}</ul>`;
   if (!kn)
     h += `<button class="ghost sm" data-act="intel" style="margin-top:10px;width:100%" ${mode === 'run' || mode === 'ending' ? 'disabled' : ''}>Kjøp etterretning · koster 80 kr av budsjettet</button>`;
+  h += `</details>`;
   $('opcard').innerHTML = h;
 }
 export function goOp(i) {

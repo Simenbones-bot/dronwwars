@@ -2936,3 +2936,35 @@ body.dragging * {
     min-width: 44px;
   }
 }
+
+/* Operasjonskortet: sjef, vær og etterretning bak «Detaljer» på mobil. */
+.opmore > summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 0;
+  list-style-position: inside;
+}
+.opmore[open] > summary {
+  margin-bottom: 6px;
+}
+@media (min-width: 701px) {
+  .opmore > summary {
+    display: none;
+  }
+}
+/* Rekruttskolen viser bare neste steg på smale skjermer. */
+@media (max-width: 560px) {
+  .intro .s:not(.next) {
+    display: none;
+  }
+  .intro .schoolhead {
+    flex-wrap: nowrap;
+    margin-bottom: 6px;
+  }
+  .intro .schoolhead .muted {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+}
