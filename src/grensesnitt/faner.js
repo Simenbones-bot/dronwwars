@@ -47,8 +47,14 @@ export function setTab(t, push) {
   }
   renderNav();
   if (push !== false) {
+    // Kampfanen er hjemmet. Fra kamp til en annen fane legges et nytt steg i
+    // historikken, så tilbakeknappen (også på Android) går til kampfanen før
+    // appen lukkes. Mellom andre faner byttes steget ut.
     try {
-      history.replaceState(null, '', '#' + t);
+      const home = !location.hash || location.hash === '#kamp';
+      if (t !== 'kamp' && home) history.pushState({ tab: 1 }, '', '#' + t);
+      else if (t === 'kamp' && history.state && history.state.tab) history.back();
+      else history.replaceState(history.state, '', '#' + t);
     } catch (e) {
       location.hash = t;
     }

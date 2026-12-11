@@ -470,6 +470,15 @@ fieldEl.addEventListener('pointerleave', (e) => {
   }
 });
 addEventListener('hashchange', () => {
-  const h = location.hash.slice(1);
-  if (h && h !== S.tab) setTab(h, false);
+  const h = location.hash.slice(1) || 'kamp';
+  if (h !== S.tab) setTab(h, false);
+});
+/* Kampen pauses når appen eller fanen legges i bakgrunnen, for eksempel når
+   telefonen ringer eller spilleren bytter app. */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && mode === 'run' && !paused) {
+    setPaused(true);
+    renderCtrls();
+    hud();
+  }
 });
