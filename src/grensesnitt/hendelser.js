@@ -32,6 +32,7 @@ import {
   replay,
   RI,
   sendRes,
+  setForm,
   setPaused,
   setPick,
   setSpeed,
@@ -310,7 +311,15 @@ document.addEventListener('click', (e) => {
     if (k === 'focus') setPick(!pickMode);
     else issue(k);
   } else if (a === 'sendres') sendRes();
-  else if (a === 'rsv') {
+  else if (a === 'form') setForm(t.dataset.v);
+  else if (a === 'plan') {
+    if (mode === 'run' || mode === 'ending' || !['guard', 'attack', 'hunt'].includes(t.dataset.v))
+      return;
+    S.plan = t.dataset.v;
+    S.wgRes = null;
+    save();
+    renderCtrls();
+  } else if (a === 'rsv') {
     snap();
     const d = S.designs[i];
     d.reserve = !d.reserve;
@@ -505,6 +514,8 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 't' || e.key === 'T') issue('regroup');
   else if (e.key === 'r' || e.key === 'R') sendRes();
   else if (e.key === 'a' || e.key === 'A') issue('charge');
+  else if ('qQwWeEsS'.includes(e.key))
+    setForm({ q: 'venstre', w: 'midt', e: 'hoyre', s: 'spre' }[e.key.toLowerCase()]);
   else if (e.key === 'Escape' && pickMode) setPick(false);
 });
 const fieldEl = $('field');

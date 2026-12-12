@@ -31,7 +31,6 @@ import {
   missing,
   needLvl,
   MOD,
-  ORDERS,
   SLOTS,
   stats,
 } from './deler.js';
@@ -564,7 +563,7 @@ export function renderEditor() {
   if (!d.m.weapon)
     h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">Velg last først. Ordren avhenger av hva dronen bærer.</p></div>`;
   else if (canOrder(d.m.weapon))
-    h += `<div class="mod"><h3>Ordre</h3><div class="opts">${['attack', 'hunt', 'guard'].map((k) => `<button class="opt" data-act="order" data-k="${k}" aria-pressed="${d.order === k}"><b>${ORDERS[k][0]}</b></button>`).join('')}</div><p>${ORDERS[d.order][1]}</p></div>`;
+    h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">Følger planen du velger før kampen: Vakt, Angrip base eller Jakt.</p></div>`;
   else
     h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">${d.m.weapon === 'bomb' ? 'Bombetokt: flyr mot nærmeste luftvern, deretter basen, og drar hjem når bombene er sluppet.' : 'Støtte: følger egne droner og holder seg unna fiendens kanoner.'}</p></div>`;
   h += `</div></div></div>`;

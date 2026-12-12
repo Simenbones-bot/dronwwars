@@ -4,6 +4,7 @@
 
 import { $, esc } from '../grensesnitt/hjelpere.js';
 import { sfx } from '../grensesnitt/lyd.js';
+import { FORMNAVN } from '../kampanje/kampanje.js';
 import { RI } from './kamp.js';
 
 export let FEED = [];
@@ -35,6 +36,7 @@ export function onEv(e) {
             focus: 'ta ut ' + (e.v || 'målet').toLowerCase() + '!',
             regroup: 'trekk tilbake!',
             charge: 'fullt angrep!',
+            form: 'ny formasjon!',
           }[e.c],
         )}`
       : `<span class="b">Ordre:</span> ${esc(
@@ -42,6 +44,7 @@ export function onEv(e) {
             focus: 'prioriter ' + (e.v || 'mål'),
             regroup: 'trekk tilbake',
             charge: 'fullt angrep',
+            form: 'formasjon ' + FORMNAVN[e.v].toLowerCase(),
           }[e.c],
         )}`;
   if (e.k === 'cmd' && e.s) sfx('cmd', 700, 1);

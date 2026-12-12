@@ -37,6 +37,9 @@ export function tseed() {
 export const curTSeed = () => (B && B.tseed ? B.tseed : tseed());
 /* Stående telefon: kartet roteres, egen base nederst og fienden øverst. */
 export let ROT = false;
+/* Plass til knapperaden nederst på kartet (mobil under kamp). */
+let SIDE = false;
+const SB = 58;
 export function baseM(sx, sy) {
   sx = sx || 0;
   sy = sy || 0;
@@ -73,18 +76,20 @@ export function resize() {
   const nw = Math.round(r.width * DPR),
     nh = Math.round(r.height * DPR),
     rot = r.height > r.width * 1.08;
-  if (terr && nw === cv.width && nh === cv.height && rot === ROT) {
+  const side = f.classList.contains('sidectl');
+  if (terr && nw === cv.width && nh === cv.height && rot === ROT && side === SIDE) {
     draw();
     return;
   }
   const old = rot === ROT ? dec : null;
   ROT = rot;
+  SIDE = side;
   f.classList.toggle('portrait', ROT);
   cv.width = nw;
   cv.height = nh;
   if (ROT) {
     const it = 76,
-      ib = 26,
+      ib = 26 + (SIDE ? SB : 0),
       ah = Math.max(60, r.height - it - ib);
     K = Math.min(r.width / H, ah / W);
     OX = (r.width - H * K) / 2;

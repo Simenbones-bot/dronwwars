@@ -23,7 +23,7 @@ const SCHOOL = [
   [
     'battle',
     'Start en kamp',
-    'Dronene kjemper selv. Styrkebalansen øverst viser hvem som leder.',
+    'Velg plan: Vakt, Angrip base eller Jakt. Under kampen kan du bytte formasjon når du vil.',
     '',
   ],
   [
