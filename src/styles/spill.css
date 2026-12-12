@@ -2809,8 +2809,8 @@ body.dragging * {
     padding-bottom: 6px;
   }
   body.live .field {
-    height: calc(100vh - 242px);
-    height: calc(100svh - 242px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(100vh - 92px);
+    height: calc(100svh - 92px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     min-height: 360px;
     touch-action: none;
     border-radius: 12px;
@@ -3017,4 +3017,123 @@ body.dragging * {
 }
 .forms button:disabled {
   opacity: 0.45;
+}
+
+/* Knappene oppå kartet på mobil under kamp: én rad nederst med formasjon til
+   venstre og ordrer til høyre. Kartet tegnes over raden. */
+.fieldctl {
+  display: none;
+}
+.field.sidectl .fieldctl {
+  display: block;
+}
+.fcrow {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  grid-template-columns: 4fr 3fr;
+  gap: 8px;
+  z-index: 2;
+}
+.fc {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.fc button,
+.fcside button {
+  min-height: 50px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.1;
+  padding: 3px 1px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+.fc.right button {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.fc button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--panel);
+}
+.fc.right button[aria-pressed="true"] {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.fc button:disabled,
+.fcside button:disabled {
+  opacity: 0.5;
+}
+.fcside {
+  position: absolute;
+  right: 6px;
+  bottom: 62px;
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+  pointer-events: none;
+  z-index: 2;
+}
+.fcside > * {
+  pointer-events: auto;
+}
+.fcside small {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mute);
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+.fcside button.res {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+  padding: 4px 10px;
+  min-height: 44px;
+}
+.fcside button.res small {
+  background: none;
+  color: inherit;
+  padding: 0;
+  font-weight: 400;
+}
+.fchint {
+  position: absolute;
+  left: 8px;
+  right: 110px;
+  bottom: 62px;
+  margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  pointer-events: none;
+  z-index: 2;
+}
+.field.sidectl .feed {
+  bottom: 62px;
+  max-width: calc(100% - 120px);
+}
+@media (max-width: 700px) {
+  body.live .ctrls [data-act="gfx"],
+  body.live .ctrls #cmds:empty {
+    display: none;
+  }
 }

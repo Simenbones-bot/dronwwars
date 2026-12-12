@@ -4,6 +4,7 @@
  */
 
 import { check, fleet, noHarm } from '../fabrikk/fabrikk.js';
+import { resize } from '../grafikk/kart.js';
 import { $, clone, esc, MQ, TOUCH } from '../grensesnitt/hjelpere.js';
 import {
   B,
@@ -72,6 +73,7 @@ export function renderCtrls() {
   $('ctrls').innerHTML = h;
   setCmdKey('');
   if (run) renderCmds();
+  else sideCtl(false);
 }
 /* Valg av plan før kampen: tre store knapper og hva den valgte gjør. */
 export function planPick() {
@@ -84,6 +86,40 @@ function formRow(off) {
   if (!f) return '';
   const hk = { venstre: 'tast Q', midt: 'tast W', hoyre: 'tast E', spre: 'tast S' };
   return `<div class="forms" role="group" aria-label="Formasjon">${['venstre', 'midt', 'hoyre', 'spre'].map((k) => `<button data-act="form" data-v="${k}" aria-pressed="${f === k}" ${off ? 'disabled' : ''}>${FORMNAVN[k]}${TOUCH ? '' : `<small>${hk[k]}</small>`}</button>`).join('')}</div>`;
+}
+/* På mobil ligger knappene under kampen i en rad nederst på kartet, så kartet
+   kan bli så stort som mulig. Kartet tegnes da litt over raden. */
+function sideCtl(on) {
+  const f = $('field'),
+    v = on && MQ.matches;
+  if (f.classList.contains('sidectl') !== v) {
+    f.classList.toggle('sidectl', v);
+    resize();
+  }
+  if (!v) $('fieldctl').innerHTML = '';
+  return v;
+}
+/* Små tegninger av formasjonene: tre prikker plassert slik dronene flyr. */
+const FIKON = {
+  venstre: [3, 5, 7],
+  midt: [10, 12, 14],
+  hoyre: [17, 19, 21],
+  spre: [3, 12, 21],
+};
+function fIkon(k) {
+  return `<svg viewBox="0 0 24 12" width="24" height="12" aria-hidden="true">${FIKON[k].map((x, i) => `<circle cx="${x}" cy="${i === 1 ? 4 : 8}" r="2.2" fill="currentColor"/>`).join('')}</svg>`;
+}
+function sideHtml(off, act, max, cd, rq, auto, hint) {
+  const f = formOf(B, 0);
+  let h = '<div class="fcrow">';
+  if (f)
+    h += `<div class="fc left" role="group" aria-label="Formasjon">${['venstre', 'midt', 'hoyre', 'spre'].map((k) => `<button data-act="form" data-v="${k}" aria-pressed="${f === k}" ${off ? 'disabled' : ''}>${fIkon(k)}${k === 'spre' ? 'Spre' : FORMNAVN[k]}</button>`).join('')}</div>`;
+  const b = (k, lbl) =>
+    `<button data-act="cmd" data-k="${k}" aria-pressed="${!!act[k]}" ${off || ((k !== 'focus' || !pickMode) && (cmdLeft <= 0 || cd > 0)) ? 'disabled' : ''}>${lbl}</button>`;
+  h += `<div class="fc right" role="group" aria-label="Ordrer">${b('focus', 'Mål')}${b('regroup', 'Retrett')}${b('charge', 'Angrip')}</div></div>`;
+  h += `<div class="fcside">${RI.hadRes && rq ? `<button class="res" data-act="sendres" ${off ? 'disabled' : ''}>Send reserven<small>${rq} droner · ${auto} s</small></button>` : ''}<small>${RI.replay ? 'Reprise' : `Ordrer ${cmdLeft} av ${max}${cd > 0 && cmdLeft > 0 ? ` · ${Math.ceil(cd)} s` : ''}`}</small></div>`;
+  if (hint) h += `<p class="fchint">${esc(hint)}</p>`;
+  return h;
 }
 export function renderCmds() {
   const el = $('cmds');
@@ -113,6 +149,12 @@ export function renderCmds() {
     ]);
   if (key === cmdKey) return;
   setCmdKey(key);
+  if (sideCtl(true)) {
+    el.innerHTML = '';
+    $('fieldctl').innerHTML = sideHtml(off, act, max, cd, rq, auto, pickMode ? '' : hint);
+    return;
+  }
+  $('fieldctl').innerHTML = '';
   const b = (k, lbl, hk) =>
     `<button data-act="cmd" data-k="${k}" aria-pressed="${!!act[k]}" ${off || ((k !== 'focus' || !pickMode) && (cmdLeft <= 0 || cd > 0)) ? 'disabled' : ''}>${lbl}${TOUCH ? '' : `<small>${hk}</small>`}</button>`;
   el.innerHTML =
@@ -231,3 +273,9 @@ export function wargame() {
   };
   setTimeout(tick, 20);
 }
+
+// Når skjermen går fra mobil til bred (eller omvendt) flyttes knappene.
+MQ.addEventListener('change', () => {
+  setCmdKey('');
+  if (B && (mode === 'run' || mode === 'ending')) renderCmds();
+});
