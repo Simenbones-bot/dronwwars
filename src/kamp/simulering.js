@@ -7,7 +7,7 @@
 import { ALLDEF, DEF, SEADEF } from '../fabrikk/forsvar.js';
 import { SYN } from '../forskning/kombinasjoner.js';
 import { WX } from './vaer.js';
-import { defOrder, MOD, part, stats } from '../verksted/deler.js';
+import { canOrder, defOrder, MOD, part, stats } from '../verksted/deler.js';
 
 export const W = 1000;
 export const H = 560;
@@ -16,6 +16,29 @@ const W0 = W,
 /** Hvor havet begynner på et havkart med høyde h. */
 export const seaLine = (h) => Math.round(h * 0.6);
 export const MAXT = 150;
+/* Kampplanen spilleren velger før kampen, og formasjonene som kan byttes
+   underveis. Uten plan (gamle kamper, motortesten) følger dronene ordren som
+   står på hvert design, akkurat som før. */
+/** Planen og formasjonen til en side, eller null i kamper uten plan. */
+export const planOf = (b, s) => (b.plan ? b.plan[s] : null);
+export const formOf = (b, s) => (b.form ? b.form[s] : null);
+export const PLANS = ['guard', 'attack', 'hunt'];
+export const FORMS = ['spre', 'midt', 'venstre', 'hoyre'];
+/* Vakt går over til motangrep etter så mange sekunder. */
+export const VAKT_T = 50;
+/* Hvilken plan som slår hvilken: Vakt slår Angrip, Angrip slår Jakt, Jakt slår Vakt. */
+export const BEATS = { guard: 'attack', attack: 'hunt', hunt: 'guard' };
+export const COUNTER = { attack: 'guard', hunt: 'attack', guard: 'hunt' };
+/** Fiendens plan: oftest sjefens favoritt, ellers en av de andre. */
+export function rollPlan(pl, seed) {
+  if (!pl) return null;
+  const R = rng(Math.floor(seed || 7) * 31 + 11);
+  R();
+  const x = R();
+  if (x < 0.6) return pl;
+  const o = PLANS.filter((p) => p !== pl);
+  return o[x < 0.8 ? 0 : 1];
+}
 export function fstats(m, wx, up, syn) {
   const s = stats(m),
     w = WX[wx] || WX.klar;
@@ -107,6 +130,14 @@ export function battle(blue, red, seed, opt) {
   if (sea) {
     b.sea = sea;
     b.port = [];
+  }
+  // Plan og formasjon legges bare til når kampen har plan, så tilstanden til
+  // gamle kamper (og motortesten) er uendret.
+  if (opt.plan) {
+    b.form = [null, null];
+    b.plan = [opt.plan[0] || null, opt.plan[1] || null];
+    if (b.plan[0] && !b.plan[1] && b.ai && b.ai.pl) b.plan[1] = rollPlan(b.ai.pl, b.seed);
+    for (let s = 0; s < 2; s++) if (b.plan[s]) b.form[s] = (opt.form && opt.form[s]) || 'spre';
   }
   [blue, red].forEach((F, side) => {
     const dir = side ? -1 : 1,
@@ -239,7 +270,7 @@ function launch(b, side) {
     dir = side ? -1 : 1,
     R = b.R;
   b.st[side].designs[di].built++;
-  reg(b, {
+  const u = reg(b, {
     kind: 'drone',
     side,
     di,
@@ -248,7 +279,8 @@ function launch(b, side) {
     born: b.t,
     wp: d.m.weapon,
     link: d.m.link,
-    order: d.order || defOrder(d.m.weapon),
+    order:
+      planOf(b, side) && canOrder(d.m.weapon) ? planOf(b, side) : d.order || defOrder(d.m.weapon),
     x: st.sub ? b.port[side].x + dir * 20 : b.base[side].x + dir * 34,
     y: st.sub ? b.port[side].y + (R() - 0.5) * 40 : MY(b) + (R() - 0.5) * 300,
     ...(st.sub ? { sub: 1 } : {}),
@@ -265,12 +297,25 @@ function launch(b, side) {
     mk: -1,
     ph: R() * 6.28,
   });
+  if (formOf(b, side)) u.y = laneY(b, u);
 }
 /** Høyden basene står på: midt på kartet, eller over kysten på havkart. */
 const MY = (b) => (b.sea ? b.sea - 95 : b.H / 2);
 const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 function evOf(b, t) {
-  return t.kind === 'drone' ? (t.mk > b.t ? t.st.ev * 0.4 : t.st.ev) : 0;
+  if (t.kind !== 'drone') return 0;
+  const e = t.mk > b.t ? t.st.ev * 0.4 : t.st.ev;
+  return t.rush ? Math.min(0.6, e + PB.rush) : e;
+}
+/* Planene slår hverandre i ring. Droner med planen som slår fiendens plan
+   treffer bedre mot fiendens droner: Vakt er klar for angriperne, Angrip
+   flyr fra jegerne, og Jakt plukker ned vaktene som venter. */
+const PB = { slag: 0.2, unna: 0.15, rush: 0.1, fart: 1.2 };
+function pb(b, u, t) {
+  const p = planOf(b, u.side),
+    q = t.kind === 'drone' ? planOf(b, t.side) : null;
+  if (!p || !q) return 0;
+  return BEATS[p] === q ? PB.slag : BEATS[q] === p ? -PB.unna : 0;
 }
 function rec(b, src, amt, kill) {
   let e;
@@ -389,6 +434,50 @@ function nearest(list, u, pred) {
   }
   return best;
 }
+/* Linjen en drone holder i formasjonen. Liten y er venstre sett fra egen base,
+   både på liggende skjerm og på stående telefon. */
+function laneY(b, u) {
+  // Luftrommet: hele kartet på land, over kysten på havkart.
+  const f = formOf(b, u.side),
+    h = ((u.id * 0.618) % 1) - 0.5,
+    bot = b.sea || b.H,
+    my = MY(b);
+  if (f === 'midt') return my + h * 90;
+  if (f === 'venstre' || f === 'hoyre') {
+    const y = 125 + h * 130;
+    return (f === 'venstre') === !u.side ? y : bot - y;
+  }
+  return my + h * 440 * (bot / H0);
+}
+/* Om et mål ligger på den delen av slagmarken formasjonen går mot. */
+function inForm(b, u, e) {
+  const f = formOf(b, u.side),
+    my = MY(b);
+  if (f === 'venstre' || f === 'hoyre')
+    return (f === 'venstre') === !u.side ? e.y < my + 30 : e.y > my - 30;
+  if (f === 'midt') return Math.abs(e.y - my) < 130;
+  return true;
+}
+/* Bakkemål: formasjonen velger mål på sin side først. Uten formasjon som før. */
+function pickG(b, u, list, pred) {
+  const f = formOf(b, u.side);
+  if (f && f !== 'spre') {
+    const t = nearest(list, u, (e) => pred(e) && inForm(b, u, e));
+    if (t) return t;
+  }
+  return nearest(list, u, pred);
+}
+/* Flyr mot et bakkemål langs formasjonens linje til den er nær nok. */
+function toward(b, u, t, dt, mult) {
+  // Angrip base: full fart mot bakkemål, vanskeligere å treffe for jegerne.
+  if (planOf(b, u.side) === 'attack' && t.kind !== 'drone') {
+    u.rush = true;
+    mult = (mult || 1) * PB.fart;
+  }
+  if (formOf(b, u.side) && t.kind !== 'drone' && Math.abs(t.x - u.x) > 230)
+    return move(b, u, t.x, laneY(b, u), dt, mult);
+  move(b, u, t.x, t.y, dt, mult);
+}
 function sees(b, u, e) {
   return e.kind !== 'drone' || e.mk > b.t || d2(u, e) <= u.st.rng * u.st.rng;
 }
@@ -401,6 +490,7 @@ function act(b, u, dt, L) {
     ob = b.base[side];
   u.bat -= dt * (u.idle ? 0.3 : 1);
   u.idle = false;
+  if (u.rush) u.rush = false;
   if (u.bat <= 0) {
     u.alive = false;
     b.st[side].designs[u.di].bat++;
@@ -448,12 +538,15 @@ function act(b, u, dt, L) {
     foeG = L.defs[foe];
   const CM = b.cmd[side],
     rg = CM.reg > b.t,
-    ord = CM.chg > b.t ? (u.wp === 'intc' ? 'hunt' : 'attack') : u.order;
+    pl = planOf(b, side),
+    lane = formOf(b, side) ? laneY(b, u) : 0;
+  let ord = CM.chg > b.t ? (u.wp === 'intc' ? 'hunt' : 'attack') : u.order;
+  if (pl === 'guard' && ord === 'guard' && b.t >= VAKT_T) ord = u.wp === 'intc' ? 'hunt' : 'attack';
   let fo = CM.fo && CM.fu > b.t ? b.byId[CM.fo] : null;
   // Luftdroner kan ikke angripe undervannsdroner.
   if (fo && (!fo.alive || fo.sub)) fo = null;
   const rx = ob.x + dir * 170,
-    ry = MY(b) + (((u.id * 0.618) % 1) - 0.5) * 220;
+    ry = lane || MY(b) + (((u.id * 0.618) % 1) - 0.5) * 220;
   if (u.wp === 'kami') {
     if (rg) {
       move(b, u, rx, ry, dt);
@@ -462,18 +555,28 @@ function act(b, u, dt, L) {
     let t = null;
     if (fo && reach(b, u, fo)) t = fo;
     if (!t && ord === 'hunt') t = nearest(foeD, u, vis);
-    if (!t) t = nearest(foeG, u, (e) => vis(e) && reach(b, u, e));
+    if (!t && ord === 'guard' && pl) {
+      // Vakt med kamikaze: venter på egen side og rammer droner som kommer.
+      const gp = { x: ob.x + dir * 230, y: lane };
+      t = nearest(foeD, u, (e) => vis(e) && d2(e, gp) < 300 * 300);
+      if (!t) {
+        u.idle = true;
+        move(b, u, gp.x + Math.cos(u.ph * 3) * 25, gp.y + Math.sin(u.ph * 3) * 40, dt, 0.5);
+        return;
+      }
+    }
+    if (!t) t = pickG(b, u, foeG, (e) => vis(e) && reach(b, u, e));
     if (!t && reach(b, u, eb)) t = eb;
     if (!t && u.link === 'fiber') t = nearest(foeD, u, vis);
     if (!t) {
-      move(b, u, eb.x, MY(b) + ((u.ph % 1) - 0.5) * 200, dt);
+      move(b, u, eb.x, lane || MY(b) + ((u.ph % 1) - 0.5) * 200, dt);
       return;
     }
-    move(b, u, t.x, t.y, dt);
+    toward(b, u, t, dt);
     if (d2(u, t) < (t.r + 6) ** 2) {
       if (t.kind === 'drone') {
         if (u.cd <= 0) {
-          if (R() < (u.st.acc + 0.05 + (u.st.ha || 0)) * (1 - evOf(b, t))) {
+          if (R() < (u.st.acc + 0.05 + (u.st.ha || 0) + pb(b, u, t)) * (1 - evOf(b, t))) {
             hurt(b, u, t, 55 * (b.up[side].kami || 1));
             boom(b, u);
           } else u.cd = 0.8;
@@ -500,19 +603,19 @@ function act(b, u, dt, L) {
       return;
     }
     let t = fo && fo.kind !== 'drone' && reach(b, u, fo) ? fo : null;
-    if (!t) t = nearest(foeG, u, (e) => reach(b, u, e));
+    if (!t) t = pickG(b, u, foeG, (e) => reach(b, u, e));
     if (!t && reach(b, u, eb)) t = eb;
     if (!t) {
       move(
         b,
         u,
         ob.x + dir * b.W * MOD.link.fiber.leash * 0.92,
-        MY(b) + (((u.id * 0.618) % 1) - 0.5) * 260,
+        lane || MY(b) + (((u.id * 0.618) % 1) - 0.5) * 260,
         dt,
       );
       return;
     }
-    move(b, u, t.x, t.y, dt);
+    toward(b, u, t, dt);
     if (u.cd <= 0 && d2(u, t) < (t.r + 8) ** 2) {
       u.cd = 1;
       u.ammo--;
@@ -536,26 +639,27 @@ function act(b, u, dt, L) {
     let t = null;
     const gp = {
       x: ob.x + dir * 240,
-      y: MY(b),
+      y: lane || MY(b),
     };
     if (rg) {
     } else if (fo && reach(b, u, fo)) t = fo;
     else if (ord === 'hunt') {
       t = nearest(foeD, u, vis);
-      if (!t) t = nearest(foeG, u, (e) => vis(e) && reach(b, u, e));
+      if (!t) t = pickG(b, u, foeG, (e) => vis(e) && reach(b, u, e));
       if (!t && reach(b, u, eb)) t = eb;
     } else if (ord === 'attack') {
-      t = nearest(foeG, u, (e) => vis(e) && reach(b, u, e));
+      t = pickG(b, u, foeG, (e) => vis(e) && reach(b, u, e));
       if (!t && reach(b, u, eb)) t = eb;
     } else {
       t = nearest(foeD, u, (e) => vis(e) && d2(e, gp) < 300 * 300);
     }
     if (rg) move(b, u, rx, ry, dt);
+    else if (t && lane && t.kind !== 'drone' && Math.abs(t.x - u.x) > 230) toward(b, u, t, dt);
     else if (t) stand(b, u, t, t.kind === 'drone' ? 48 : 58, dt);
     else if (ord === 'guard') {
       u.idle = true;
       move(b, u, gp.x + Math.cos(u.ph * 3) * 30, gp.y + Math.sin(u.ph * 3) * 60, dt, 0.6);
-    } else move(b, u, eb.x, MY(b), dt);
+    } else move(b, u, eb.x, lane || MY(b), dt);
     const mr = (u.st.mgr || 70) ** 2;
     let s = t && d2(u, t) <= mr ? t : null;
     if (!(fo && s === fo) && (!s || s.kind !== 'drone')) {
@@ -564,7 +668,8 @@ function act(b, u, dt, L) {
     }
     if (s && u.cd <= 0) {
       u.cd = 0.35;
-      const hit = s.kind === 'drone' ? R() < u.st.acc * (1 - evOf(b, s)) : R() < 0.9;
+      const hit =
+        s.kind === 'drone' ? R() < (u.st.acc + pb(b, u, s)) * (1 - evOf(b, s)) : R() < 0.9;
       b.fx.push({
         k: 'tr',
         x: u.x,
@@ -589,7 +694,7 @@ function act(b, u, dt, L) {
     }
     const gp = {
       x: ob.x + dir * 220,
-      y: MY(b),
+      y: lane || MY(b),
     };
     let t = rg
       ? nearest(foeD, u, (e) => vis(e) && d2(u, e) <= 140 * 140)
@@ -604,7 +709,7 @@ function act(b, u, dt, L) {
       if (u.cd <= 0 && d2(u, t) <= 140 * 140) {
         u.cd = 2.2;
         u.ammo--;
-        const hit = R() < Math.min(0.95, u.st.acc + 0.15) * (1 - evOf(b, t) * 0.5);
+        const hit = R() < Math.min(0.95, u.st.acc + 0.15 + pb(b, u, t)) * (1 - evOf(b, t) * 0.5);
         b.fx.push({
           k: 'ms',
           x: u.x,
@@ -621,7 +726,7 @@ function act(b, u, dt, L) {
     } else if (ord === 'guard') {
       u.idle = true;
       move(b, u, gp.x + Math.cos(u.ph * 2) * 40, gp.y + Math.sin(u.ph * 2) * 90, dt, 0.5);
-    } else move(b, u, b.W / 2 + dir * 60, MY(b) + Math.sin(u.ph * 2) * 120, dt, 0.7);
+    } else move(b, u, b.W / 2 + dir * 60, lane || MY(b) + Math.sin(u.ph * 2) * 120, dt, 0.7);
     return;
   }
   const mates = L.dr[side].filter((e) => e.wp !== 'jam' && e.wp !== 'scout' && e.ammo > 0);
@@ -973,6 +1078,10 @@ export function command(b, side, k, id) {
     c.reg = 0;
   } else if (k === 'reserve') {
     if (!release(b, side)) return false;
+  } else if (k === 'form') {
+    const f = FORMS[id - 1];
+    if (!f || !planOf(b, side) || b.form[side] === f) return false;
+    b.form[side] = f;
   } else return false;
   b.cl.push({
     n: b.n,
@@ -985,7 +1094,7 @@ export function command(b, side, k, id) {
     k: 'cmd',
     s: side,
     c: k,
-    v: k === 'focus' ? nm(b, b.byId[id]) : '',
+    v: k === 'focus' ? nm(b, b.byId[id]) : k === 'form' ? formOf(b, side) : '',
   });
   return true;
 }

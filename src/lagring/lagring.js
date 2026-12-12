@@ -38,6 +38,9 @@ export function fresh() {
     revealed: {},
     wg: 3,
     wgRes: null,
+    // Kampplanen spilleren velger før kampen, og den som ble brukt sist.
+    plan: 'attack',
+    lastPlan: null,
     last: null,
     sound: true,
     free: {
@@ -149,6 +152,7 @@ export function migrate() {
     if (!S[k]) S[k] = f[k];
   for (const k of ['wg', 'sound', 'intro', 'cmp', 'tab', 'diff']) if (S[k] == null) S[k] = f[k];
   if (!S.free.wx) S.free.wx = 'klar';
+  if (!S.plan) S.plan = 'attack';
   if (S.op > DAILY && !isC2(S.op)) S.op = 0;
   // Har spilleren alt vunnet kampanje 1, er første operasjon i kampanje 2 åpen.
   if (S.unlocked2 == null) S.unlocked2 = S.won[6] ? 1 : 0;

@@ -8,7 +8,8 @@ import { $, esc, fmt, mmss } from '../grensesnitt/hjelpere.js';
 import { B, RI, starsFor } from './kamp.js';
 import { actsHtml } from './kontroller.js';
 import { WX } from './vaer.js';
-import { op } from '../kampanje/kampanje.js';
+import { op, PLANNAVN } from '../kampanje/kampanje.js';
+import { BEATS, COUNTER, planOf } from './simulering.js';
 import { role } from '../verksted/verksted.js';
 
 function lessons() {
@@ -16,6 +17,16 @@ function lessons() {
     foe = B.st[1],
     L = [],
     F = B.fleets[0];
+  const p0 = planOf(B, 0),
+    p1 = planOf(B, 1);
+  if (p0 && p1 && BEATS[p1] === p0)
+    L.push(
+      `Fienden valgte ${PLANNAVN[p1][0].toLowerCase()}, som slår ${PLANNAVN[p0][0].toLowerCase()}. ${PLANNAVN[COUNTER[p1]][0]} slår ${PLANNAVN[p1][0].toLowerCase()}, og en formasjon på flanken kan redde en plan som ikke passet.`,
+    );
+  else if (p0 && p1 && BEATS[p0] === p1)
+    L.push(
+      `Planen din, ${PLANNAVN[p0][0].toLowerCase()}, slo fiendens ${PLANNAVN[p1][0].toLowerCase()}. Dronene dine traff bedre i kampene mellom droner.`,
+    );
   const jam = me.designs.reduce((a, d) => a + d.jam, 0);
   if (jam > 8)
     L.push(
@@ -35,7 +46,9 @@ function lessons() {
       `Punktforsvaret tok ${foe.defs.point.kills} droner. Det sliter når mange kommer samtidig, men vinner mot få.`,
     );
   if (
-    F.designs.some((d) => d.m.link === 'fiber' && d.m.weapon === 'kami' && d.order !== 'hunt') &&
+    F.designs.some(
+      (d) => d.m.link === 'fiber' && d.m.weapon === 'kami' && (planOf(B, 0) || d.order) !== 'hunt',
+    ) &&
     B.base[1].hp >= B.base[1].maxhp * 0.97
   )
     L.push(
@@ -214,7 +227,7 @@ export function drawChart() {
     s += `<text x="${x(L.t) + 8}" y="${ly}" font-size="13" font-weight="600" fill="${col}" style="paint-order:stroke;stroke:var(--panel);stroke-width:4px">${lb}</text>`;
   });
   B.ev
-    .filter((e) => e.k === 'cmd' || e.k === 'res')
+    .filter((e) => (e.k === 'cmd' && e.c !== 'form') || e.k === 'res')
     .slice(0, 12)
     .forEach((e, i) => {
       const X = x(e.t),

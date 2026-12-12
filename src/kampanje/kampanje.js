@@ -11,6 +11,7 @@ import { renderAll, setTab } from '../grensesnitt/faner.js';
 import { $, clone, esc, fmt, MQ } from '../grensesnitt/hjelpere.js';
 import { mode, toRest } from '../kamp/kamp.js';
 import { renderReport } from '../kamp/rapport.js';
+import { COUNTER } from '../kamp/simulering.js';
 import { WX } from '../kamp/vaer.js';
 import { dailyOp, dgen, dkey, dlabel, dstate, untilMidnight } from './dagens.js';
 import { AUG, augButtons, augs, endlessEnemy, endlessOp } from './fremstot.js';
@@ -378,14 +379,34 @@ export const cmdMax = () =>
   S.op === DAILY && dgen().rule === 'noord'
     ? 0
     : 3 + (upOn() && S.up.cmd ? 1 : 0) + (augs().cmd || 0);
+/* Kampplanene spilleren velger mellom før kampen. */
+export const PLANNAVN = {
+  guard: ['Vakt', 'Dronene vokter egen side og går til motangrep etter 50 sekunder.'],
+  attack: ['Angrip base', 'Full fart mot fiendens forsvar og base. Lar dronene være.'],
+  hunt: ['Jakt', 'Jakter fiendens droner først, og tar basen etterpå.'],
+};
+export const FORMNAVN = {
+  venstre: 'Venstre',
+  midt: 'Midt',
+  hoyre: 'Høyre',
+  spre: 'Spre ut',
+};
+/* Hvilken plan hver type sjef helst velger. Speilvendt velger planen som slår
+   den du brukte sist. */
+export function favPlan(kind) {
+  if (kind === 'mirror') return COUNTER[S.lastPlan || 'attack'];
+  return { def: 'guard', aggr: 'attack', sly: 'hunt' }[kind] || 'attack';
+}
 export function bopt(duel) {
+  const ai = duel ? null : commander().ai;
   return {
     wx: curWx(),
     up: [duel || !upOn() ? {} : myUp(), {}],
     syn: duel ? [true, true] : [true, false],
-    ai: duel ? null : commander().ai,
+    ai: ai && { ...ai, pl: favPlan(ai.kind) },
     autoRes: 45,
     ...(op().map ? { map: op().map } : {}),
+    ...(duel ? {} : { plan: [S.plan || 'attack', null], form: ['spre', null] }),
   };
 }
 export const known = () =>
@@ -483,7 +504,7 @@ export function renderOp() {
   // høyere opp. På større skjermer er de alltid åpne.
   const more = !MQ.matches || opMore;
   h += `<details class="opmore" id="opmore"${more ? ' open' : ''}><summary>${esc(cm.n)} · ${esc(W2.n)} · etterretning</summary>`;
-  h += `<div class="cmdr">${badge(cm.r, 1)}<div><b>${esc(cm.n)}</b> <span class="k">${kd[0]}</span><q>${esc(cm.q[0])}</q><p>${kd[1]} Har ${cm.ai.n} ${cm.ai.n === 1 ? 'ordre' : 'ordrer'}${cm.ai.res ? ' og holder igjen en reserve' : ''}.</p></div></div>`;
+  h += `<div class="cmdr">${badge(cm.r, 1)}<div><b>${esc(cm.n)}</b> <span class="k">${kd[0]}</span><q>${esc(cm.q[0])}</q><p>${kd[1]} Har ${cm.ai.n} ${cm.ai.n === 1 ? 'ordre' : 'ordrer'}${cm.ai.res ? ' og holder igjen en reserve' : ''}. Velger oftest planen «${PLANNAVN[favPlan(cm.ai.kind)][0]}»${cm.ai.kind === 'mirror' ? ', den som slår planen du brukte sist' : ''}.</p></div></div>`;
   if (S.op === FREE)
     h += `<div class="pick"><span class="muted">Motstander</span><div class="opts">${FOES.map((n, i) => `<button class="opt" data-act="ffoe" data-i="${i}" aria-pressed="${S.free.foe === i}"><b>${esc(n)}</b></button>`).join('')}</div>
   <span class="muted">Størrelse</span><div class="opts">${SIZES.map((z, i) => `<button class="opt" data-act="fsize" data-i="${i}" aria-pressed="${S.free.size === i}"><b>${z.n}</b><small>${fmt(z.budget)} kr</small></button>`).join('')}</div>
