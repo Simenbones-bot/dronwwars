@@ -33,7 +33,11 @@ npm run build      # bygger til dist/
 npm run preview    # serverer dist/ lokalt i skyøkta
 npm run fasit      # lager ny fasit for motortesten (bare ved bevisste regelendringer)
 npm run test:nettleser  # røyktest i Chromium (etter build). Kjører også i GitHub Actions
+npm run android    # bygger og kopierer spillet inn i Android-prosjektet (krever Node 24)
 ```
+
+Capacitor-verktøyet krever Node 24. Har skyøkta Node 22, kjør det slik:
+`npx -y node@24 node_modules/@capacitor/cli/bin/capacitor sync android`.
 
 Krav: Node 22.12 eller nyere (samme som Netlify bruker, se `netlify.toml`).
 
@@ -100,6 +104,10 @@ tests/
   fasit/motor.json      Fasit laget fra den opprinnelige enfilsversjonen
   nettleser/royktest.mjs  Spiller gjennom spillet i Chromium på mobil og desktop
 .github/workflows/nettleser.yml  Kjører motortest, bygg og røyktest på hver pull request
+.github/workflows/android.yml    Bygger Android-APK med Capacitor (se «Android-appen»)
+capacitor.config.json   Capacitor: app-ID, navn, at web-filene ligger i dist/
+android/                Android-prosjektet fra Capacitor (Gradle). Web-filene kopieres
+                        inn ved bygging og ligger ikke i repoet
 ```
 
 ## Hvordan koden henger sammen
@@ -152,6 +160,23 @@ desktopstørrelse. Skjermbilder kan sendes til eieren.
 
 Ingen kjente feil fra originalen står igjen. Nullstillingen (`syn` i
 `fresh()`) og «Ordre: undefined» i kamploggen er rettet.
+
+## Android-appen
+
+Appen er spillet pakket inn med Capacitor. Det finnes ingen egen app-kode: alt
+som endres i `src/` blir med i appen ved neste bygg.
+
+- GitHub Actions (`android.yml`) bygger en APK på hver pull request (artefakt på
+  kjøringen) og på `main`. Fra `main` publiseres den som forhåndsutgivelsen
+  `android-test` med fast lenke:
+  https://github.com/Simenbones-bot/dronwwars/releases/download/android-test/dronefabrikken.apk
+- Testversjonene signeres med `android/app/test.keystore`. Nøkkelen er ikke
+  hemmelig og brukes bare til testing, men den må ikke byttes: da kan nye
+  versjoner ikke installeres over de gamle, og lagringen går tapt ved
+  avinstallering. Play-utgaven skal ha en egen opplastingsnøkkel i GitHub Secrets.
+- `versionCode` settes fra byggenummeret (`VERSJONSKODE`), så hver ny APK er nyere.
+- App-ID-en `no.dronefabrikken.app` kan ikke endres etter første publisering i Play.
+- Ikonene i `android/app/src/main/res` er laget fra `public/icons/ikon.svg`.
 
 ## Publisering (Netlify)
 
