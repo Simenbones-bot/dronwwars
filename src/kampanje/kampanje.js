@@ -14,7 +14,7 @@ import { renderReport } from '../kamp/rapport.js';
 import { WX } from '../kamp/vaer.js';
 import { dailyOp, dgen, dkey, dlabel, dstate, untilMidnight } from './dagens.js';
 import { AUG, augButtons, augs, endlessEnemy, endlessOp } from './fremstot.js';
-import { counter, OPS } from './operasjoner.js';
+import { counter, OPS, OPS2 } from './operasjoner.js';
 import { S, save } from '../lagring/lagring.js';
 import { MOD } from '../verksted/deler.js';
 import { setTR, TR } from '../verksted/testbane.js';
@@ -22,6 +22,17 @@ import { setTR, TR } from '../verksted/testbane.js';
 export const FREE = OPS.length;
 export const ENDLESS = OPS.length + 1;
 export const DAILY = OPS.length + 2;
+/* Kampanje 2 ligger etter dagens oppdrag i S.op, så indeksene til fri kamp,
+   fremstøt og dagens oppdrag i gamle lagringer er de samme som før. */
+export const C2 = DAILY + 1;
+export const isC2 = (i) => i >= C2 && i < C2 + OPS2.length;
+/** Om operasjon i hører til en kampanje (1 eller 2). */
+export const isCamp = (i) => i < FREE || isC2(i);
+/** Operasjonslisten operasjon i hører til, og nummeret i den. */
+export const campOps = (i) => (isC2(i) ? OPS2 : OPS);
+export const campNo = (i) => (isC2(i) ? i - C2 : i);
+/** Om operasjon i er åpnet. */
+export const opOpen = (i) => (isC2(i) ? i - C2 < (S.unlocked2 || 0) : i >= FREE || i < S.unlocked);
 export const DIFF = ['Lett', 'Normal', 'Krevende'];
 const FOES = ['Grensepatrulje', 'Svermen', 'Jernveggen', 'Støyveggen', 'Festningen', 'Speilet'];
 const SIZES = [
@@ -78,7 +89,7 @@ export const op = () =>
       ? endlessOp()
       : S.op === DAILY
         ? dailyOp()
-        : OPS[S.op];
+        : campOps(S.op)[campNo(S.op)];
 export const curWx = () => op().wx || 'klar';
 export const opKey = () =>
   S.op === DAILY
@@ -201,6 +212,67 @@ const CAMP = [
     q: ['Alt du har lært, har jeg lært bedre.', 'Sjakk matt.', 'Godt spilt. Krigen er din.'],
   },
 ];
+const CAMP2 = [
+  {
+    n: 'Kommandør Tråd',
+    r: 3,
+    q: [
+      'Jam så mye du vil. Fiberen hører ikke etter.',
+      'Stranden er vår.',
+      'Dere fant en vei inn. Det skjer ikke igjen.',
+    ],
+  },
+  {
+    n: 'Oberst Bombe',
+    r: 4,
+    q: [
+      'Først luftvernet ditt. Så resten.',
+      'Ingenting står igjen etter oss.',
+      'Bombeløypa er stengt. Foreløpig.',
+    ],
+  },
+  {
+    n: 'Major Ekko',
+    r: 4,
+    q: [
+      'Vi ser dere gjennom tåka. Dere ser ingenting.',
+      'Radaren lyver aldri.',
+      'Kjeden er brutt. Det burde ikke gå an.',
+    ],
+  },
+  {
+    n: 'Generalmajor Mur',
+    r: 4,
+    q: [
+      'Hver takrygg er et luftvern. Velkommen til byen.',
+      'Byen faller ikke.',
+      'Gatene er deres. Jeg trekker meg ut.',
+    ],
+  },
+  {
+    n: 'Generalløytnant Flom',
+    r: 5,
+    q: ['Stormen er på vår side.', 'Floden tok dere.', 'Dere holdt stand i stormen. Respekt.'],
+  },
+  {
+    n: 'General Speil',
+    r: 5,
+    q: [
+      'Vi møtes igjen. Jeg har ikke glemt deg.',
+      'Speilet viste meg alt.',
+      'Du lærte raskere enn meg denne gangen.',
+    ],
+  },
+  {
+    n: 'Feltmarskalk Rev',
+    r: 5,
+    q: [
+      'Siste gang. Nå har jeg alt.',
+      'Reven vinner alltid til slutt.',
+      'Krigen er over. Du vant den.',
+    ],
+  },
+];
 const ENAMES = [
   'Løytnant Grå',
   'Kaptein Torden',
@@ -223,11 +295,11 @@ export function commander() {
       ],
     };
   }
-  if (S.op < FREE) {
-    const c = CAMP[S.op];
+  if (isCamp(S.op)) {
+    const c = (isC2(S.op) ? CAMP2 : CAMP)[campNo(S.op)];
     return {
       ...c,
-      ai: OPS[S.op].ai,
+      ai: op().ai,
     };
   }
   if (S.op === FREE) {
@@ -276,11 +348,11 @@ export function enemy() {
 }
 /* Hvor langt spilleren har kommet, for delene som låses opp. Dagens oppdrag er
    likt for alle, så der er alle deler åpne. */
-export const partLvl = () => (S.allParts || S.op === DAILY ? 99 : S.unlocked);
+export const partLvl = () => (S.allParts || S.op === DAILY || isC2(S.op) ? 99 : S.unlocked);
 /** Teksten som sier hva som låser opp en del. */
 export const unlockTxt = (lvl) =>
   'Låses opp når du vinner ' + (OPS[lvl - 2] ? '«' + OPS[lvl - 2].n + '»' : 'kampanjen');
-export const upOn = () => S.op < FREE || S.op === ENDLESS;
+export const upOn = () => isCamp(S.op) || S.op === ENDLESS;
 function myUp() {
   const u = upOn() ? S.up : {},
     a = augs(),
@@ -311,7 +383,7 @@ export function bopt(duel) {
 }
 export const known = () =>
   S.op === FREE ||
-  (S.op < FREE && S.revealed[S.op]) ||
+  (isCamp(S.op) && S.revealed[S.op]) ||
   !!(S.ic && S.ic.key === opKey()) ||
   (S.op === ENDLESS && !!augs().intel) ||
   (S.op === DAILY && dstate().tries > 0);
@@ -321,6 +393,13 @@ export function renderPips() {
     (o, i) =>
       `<button class="pip ${S.won[i] ? 'won' : ''} ${i === S.op ? 'cur' : ''}" data-act="op" data-i="${i}" ${i < S.unlocked ? '' : 'disabled'} title="${esc(o.n)}${S.stars[i] ? ' · ' + S.stars[i] + ' av 3 stjerner' : ''}"><b>${i + 1}</b><span class="lbl">${esc(o.n)}</span>${S.stars[i] ? `<span class="st">${starTxt(S.stars[i])}</span>` : ''}</button>`,
   ).join('');
+  if (S.unlocked2)
+    h +=
+      '<span class="pipsep" aria-hidden="true">Kampanje 2</span>' +
+      OPS2.map((o, j) => {
+        const i = C2 + j;
+        return `<button class="pip c2 ${S.won[i] ? 'won' : ''} ${i === S.op ? 'cur' : ''}" data-act="op" data-i="${i}" ${j < S.unlocked2 ? '' : 'disabled'} title="Kampanje 2: ${esc(o.n)}${S.stars[i] ? ' · ' + S.stars[i] + ' av 3 stjerner' : ''}"><b>${j + 1}</b><span class="lbl">${esc(o.n)}</span>${S.stars[i] ? `<span class="st">${starTxt(S.stars[i])}</span>` : ''}</button>`;
+      }).join('');
   h += `<button class="pip free ${S.op === FREE ? 'cur' : ''}" data-act="op" data-i="${FREE}" title="Fri kamp"><b>F</b><span class="lbl">Fri kamp</span></button>`;
   h += `<button class="pip free ${S.op === ENDLESS ? 'cur' : ''}" data-act="op" data-i="${ENDLESS}" title="Fremstøt${S.run.best ? ' · rekord ' + S.run.best + ' runder' : ''}"><b>∞</b><span class="lbl">Fremstøt${S.run.best ? ' · ' + S.run.best : ''}</span></button>`;
   const ds = dstate();
@@ -366,8 +445,11 @@ export function renderOp() {
         ? 'Fremstøt'
         : S.op === DAILY
           ? 'Dagens oppdrag · ' + dlabel()
-          : 'Operasjon ' + (S.op + 1) + ' av ' + OPS.length;
-  let h = `<p class="opno">${head}${S.op < FREE && S.stars[S.op] ? ' · ' + starTxt(S.stars[S.op]) : ''}${S.op !== FREE && S.op !== DAILY && S.diff !== 1 ? ' · ' + DIFF[S.diff].toLowerCase() : ''}</p><h2>${esc(S.op === ENDLESS ? 'Runde ' + S.run.round : o.n)}</h2><p class="brief">${esc(o.brief)}</p>`;
+          : (isC2(S.op) ? 'Kampanje 2 · operasjon ' : 'Operasjon ') +
+            (campNo(S.op) + 1) +
+            ' av ' +
+            campOps(S.op).length;
+  let h = `<p class="opno">${head}${isCamp(S.op) && S.stars[S.op] ? ' · ' + starTxt(S.stars[S.op]) : ''}${S.op !== FREE && S.op !== DAILY && S.diff !== 1 ? ' · ' + DIFF[S.diff].toLowerCase() : ''}</p><h2>${esc(S.op === ENDLESS ? 'Runde ' + S.run.round : o.n)}</h2><p class="brief">${esc(o.brief)}</p>`;
   if (S.op === DAILY) {
     const x = dgen(),
       ds = dstate(),
@@ -413,7 +495,7 @@ export function renderOp() {
   $('opcard').innerHTML = h;
 }
 export function goOp(i) {
-  if (i < 0 || i > DAILY || (i < FREE && i >= S.unlocked) || mode === 'run' || mode === 'ending')
+  if (i < 0 || !(i <= DAILY || isC2(i)) || !opOpen(i) || mode === 'run' || mode === 'ending')
     return;
   S.op = i;
   S.wg = 3;

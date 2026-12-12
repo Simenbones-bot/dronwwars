@@ -8,7 +8,7 @@ import { draw } from './slagmark.js';
 import { $ } from '../grensesnitt/hjelpere.js';
 import { B } from '../kamp/kamp.js';
 import { H, W } from '../kamp/simulering.js';
-import { FREE } from '../kampanje/kampanje.js';
+import { FREE, isCamp } from '../kampanje/kampanje.js';
 import { S } from '../lagring/lagring.js';
 
 const cv = $('cv');
@@ -28,7 +28,7 @@ let RP = 0;
 export let TS = null;
 const riverX = (y) => RX0 + Math.sin(y / 70 + RP) * 26 + Math.sin(y / 23 + RP * 2) * 6;
 export function tseed() {
-  return S.op < FREE
+  return isCamp(S.op)
     ? 4242 + S.op * 977
     : S.op === FREE
       ? 777 + S.free.foe * 31 + S.free.size * 7
@@ -135,7 +135,9 @@ const LAND = {
   by: { hills: 8, hh: 0.8, tree: 1.2, trees: 900, fields: JORDER, houses: 26 },
   kyst: { hills: 9, hh: 0.9, tree: 0.9, trees: 1400, fields: JORDER.slice(2), houses: 8, sea: 1 },
 };
+// Landskap per operasjon (indeks i S.op). 10–16 er kampanje 2.
 const KAMPANJE_LAND = ['skog', 'jorde', 'fjell', 'by', 'by', 'kyst', 'fjell'];
+KAMPANJE_LAND.push(...[, , ,], 'kyst', 'jorde', 'fjell', 'by', 'skog', 'fjell', 'by');
 export function landOf(seed) {
   const i = (seed - 4242) / 977;
   if (Number.isInteger(i) && KAMPANJE_LAND[i]) return KAMPANJE_LAND[i];

@@ -180,6 +180,186 @@ export const OPS = [
     intel: ['Fienden kombinerer sverm, eliter og luftvern.', 'De har også tilpasset seg deg.'],
   },
 ];
+/* Kampanje 2, «Motoffensiven». Låses opp når kampanje 1 er vunnet. Fienden har
+   alle deler og bruker dem sammen, så hver operasjon krever et svar på flere ting
+   samtidig. Indeksene i S.op ligger etter dagens oppdrag (se C2 i kampanje.js). */
+export const OPS2 = [
+  {
+    n: 'Brohodet',
+    ai: {
+      kind: 'aggr',
+      n: 2,
+    },
+    wx: 'klar',
+    budget: 1800,
+    hours: 52,
+    chips: 8,
+    brief: 'Vi går i land på kysten. Fienden har lært av jammingen din og styrer med fiber.',
+    intel: [
+      'Kamikazedronene deres går på fiber. Jamming biter ikke på dem.',
+      'Noen kanondroner med termisk kamera dekker stranden.',
+    ],
+    enemy: {
+      designs: [
+        D('Snøre', 'lite', 'std', 'cam', 'fiber', 'none', 'kami', 16),
+        D('Vepsebol', 'mid', 'std', 'th', 'radio', 'light', 'mg', 5),
+      ],
+      defs: {
+        point: 1,
+        area: 0,
+        ew: 0,
+      },
+    },
+  },
+  {
+    n: 'Bombeløypa',
+    ai: {
+      kind: 'sly',
+      n: 2,
+      res: 0.25,
+    },
+    wx: 'natt',
+    budget: 1900,
+    hours: 54,
+    chips: 8,
+    brief: 'Om natten flyr fiendens bombedroner lavt over jordene mot forsvaret vårt.',
+    intel: [
+      'Tunge bombedroner går etter bakkeforsvaret ditt først.',
+      'Avskjærere eskorterer bombeflyene.',
+    ],
+    enemy: {
+      designs: [
+        D('Tordivel', 'mid', 'pow', 'th', 'fiber', 'light', 'bomb', 5),
+        D('Ørn', 'mid', 'std', 'th', 'radio', 'none', 'intc', 3),
+        D('Mygg', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 10),
+      ],
+      defs: {
+        point: 0,
+        area: 1,
+        ew: 0,
+      },
+    },
+  },
+  {
+    n: 'Radarkjeden',
+    ai: {
+      kind: 'def',
+      n: 2,
+    },
+    wx: 'take',
+    budget: 2000,
+    hours: 56,
+    chips: 10,
+    brief: 'I fjellene ser fiendens radar gjennom tåka. Kameraer er nesten blinde her.',
+    intel: [
+      'Selvstyrte jaktdroner med radar ser deg før du ser dem.',
+      'En speiderdrone leder dem mot målene.',
+    ],
+    enemy: {
+      designs: [
+        D('Kraken', 'heavy', 'pow', 'radar', 'auto', 'heavy', 'mg', 4),
+        D('Falkøye', 'mid', 'std', 'radar', 'auto', 'light', 'scout', 1),
+        D('Stikk', 'lite', 'std', 'cam', 'auto', 'none', 'kami', 7),
+      ],
+      defs: {
+        point: 1,
+        area: 0,
+        ew: 0,
+      },
+    },
+  },
+  {
+    n: 'Bykjernen',
+    ai: {
+      kind: 'def',
+      n: 3,
+    },
+    wx: 'natt',
+    budget: 2100,
+    hours: 58,
+    chips: 10,
+    brief: 'Fienden har gjort sentrum til et fort, med luftvern på takene.',
+    intel: [
+      'To punktforsvar og ett områdeluftvern er bekreftet.',
+      'Pansrede kanondroner holder seg nær basen.',
+    ],
+    enemy: {
+      designs: [
+        D('Hammer', 'mid', 'std', 'th', 'radio', 'heavy', 'mg', 4, 'hunt'),
+        D('Ørn', 'mid', 'std', 'th', 'radio', 'none', 'intc', 2),
+      ],
+      defs: {
+        point: 2,
+        area: 1,
+        ew: 0,
+      },
+    },
+  },
+  {
+    n: 'Stormfloden',
+    ai: {
+      kind: 'aggr',
+      n: 3,
+    },
+    wx: 'storm',
+    budget: 2200,
+    hours: 60,
+    chips: 10,
+    brief: 'Fienden angriper i full storm med alt de har, før vi rekker å grave oss ned.',
+    intel: [
+      'Store svermer av kamikazedroner, både på radio og fiber.',
+      'Jammere følger svermen for å slå ut styringen din.',
+    ],
+    enemy: {
+      designs: [
+        D('Mygg', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 16),
+        D('Snøre', 'lite', 'std', 'cam', 'fiber', 'none', 'kami', 9),
+        D('Gauk', 'mid', 'std', 'th', 'auto', 'light', 'jam', 2),
+      ],
+      defs: {
+        point: 0,
+        area: 0,
+        ew: 1,
+      },
+    },
+  },
+  {
+    n: 'Ekkoet',
+    ai: {
+      kind: 'mirror',
+      n: 3,
+    },
+    wx: 'take',
+    budget: 2200,
+    hours: 60,
+    chips: 10,
+    adaptive: true,
+    brief: 'General Speil er tilbake, og denne gangen har han hele arsenalet.',
+    intel: [
+      'Fienden tilpasser seg det du brukte sist.',
+      'Han går etter det dyreste utstyret ditt først.',
+    ],
+  },
+  {
+    n: 'Hovedkvarteret',
+    ai: {
+      kind: 'sly',
+      n: 3,
+      res: 0.3,
+    },
+    wx: 'storm',
+    budget: 2400,
+    hours: 64,
+    chips: 11,
+    adaptive: true,
+    final: true,
+    brief: 'Fiendens hovedkvarter. Vinner vi her, er krigen over.',
+    intel: [
+      'Alt fienden har lært i begge kampanjene, samlet på én slagmark.',
+      'De har tilpasset seg deg, og holder igjen en reserve.',
+    ],
+  },
+];
 export function counter(prev, op) {
   const P =
     prev && prev.designs

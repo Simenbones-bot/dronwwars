@@ -31,6 +31,10 @@ import {
   ENDLESS,
   enemy,
   FREE,
+  campNo,
+  campOps,
+  isC2,
+  isCamp,
   op,
   opKey,
   renderOp,
@@ -199,7 +203,7 @@ function titleCard() {
             ? 'Dagens oppdrag'
             : S.op === FREE
               ? 'Fri kamp'
-              : 'Operasjon ' + (S.op + 1);
+              : (isC2(S.op) ? 'Kampanje 2 · operasjon ' : 'Operasjon ') + (campNo(S.op) + 1);
   const big = RI.practice ? 'Testbane' : RI.mode === 'endless' ? 'Runde ' + RI.round : o.n;
   $('titleslot').innerHTML =
     `<div class="titlecard"><small>${esc(sub)} · ${esc(WX[B.wx].n)}</small><b>${esc(big)}</b></div>`;
@@ -479,7 +483,7 @@ function done() {
         d.rec.l += st.lost;
       }
     });
-    if (RI.mode === 'camp' && S.op < FREE) {
+    if (RI.mode === 'camp' && isCamp(S.op)) {
       S.revealed[S.op] = true;
       S.prev = S.last;
       if (win) {
@@ -488,13 +492,26 @@ function done() {
           had = S.stars[S.op] || 0;
         S.stars[S.op] = Math.max(had, st);
         if (st > had) toast(st + ' av 3 stjerner', `Du fikk ${st - had} nye forskningspoeng.`);
-        const lv0 = S.unlocked;
-        if (S.unlocked <= S.op + 1) S.unlocked = Math.min(OPS.length, S.op + 2);
+        const lv0 = S.unlocked,
+          j = campNo(S.op),
+          last = j === campOps(S.op).length - 1;
+        if (isC2(S.op)) {
+          if (S.unlocked2 <= j + 1) S.unlocked2 = Math.min(campOps(S.op).length, j + 2);
+          if (last) award('camp2');
+        } else {
+          if (S.unlocked <= S.op + 1) S.unlocked = Math.min(OPS.length, S.op + 2);
+          if (last) {
+            award('camp');
+            if (!S.unlocked2) {
+              S.unlocked2 = 1;
+              toast('Kampanje 2 er åpen', '«Motoffensiven» venter i operasjonslisten.');
+            }
+          }
+        }
         const np = S.allParts ? [] : newParts(lv0, S.unlocked);
         if (np.length)
           toast('Nye deler i verkstedet', np.map(([c, k]) => partName(c, k)).join(', ') + '.');
         if (st === 3) award('star3');
-        if (S.op === OPS.length - 1) award('camp');
       }
     }
     if (RI.mode === 'endless' && S.op === ENDLESS) {

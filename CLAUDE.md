@@ -72,7 +72,8 @@ src/
     forsvar.js          Bakkeforsvar og kostnad for en bestilling (ren logikk)
     fabrikk.js          Fabrikken og kortet «Din styrke»
   kampanje/
-    operasjoner.js      Operasjoner, fienden som tilpasser seg, dagens oppdrag (ren logikk)
+    operasjoner.js      Operasjoner (OPS og kampanje 2 i OPS2), fienden som tilpasser seg,
+                        dagens oppdrag (ren logikk)
     kampanje.js         Valgt operasjon, fiende, sjef, vanskelighetsgrad
     dagens.js           Dagens oppdrag i grensesnittet
     fremstot.js         Fremstøt og forsterkninger
@@ -125,6 +126,11 @@ android/                Android-prosjektet fra Capacitor (Gradle). Web-filene ko
 - **Hendelser.** Knapper har `data-act="…"`. Den felles lytteren i
   `grensesnitt/hendelser.js` avgjør hva som skjer. Dra og slipp ligger i
   `verksted/dra.js`. Begge importeres i `main.js` for å registrere lytterne.
+- **Kampanjer i `S.op`.** 0–6 er kampanje 1, så kommer fri kamp (`FREE`), fremstøt
+  (`ENDLESS`) og dagens oppdrag (`DAILY`). Kampanje 2 ligger etter dem fra `C2`
+  (10–16), så gamle lagringer beholder sine indekser. Bruk `isCamp`, `isC2`,
+  `campOps` og `campNo` i `kampanje/kampanje.js` i stedet for `S.op < FREE`.
+  `S.unlocked2` sier hvor mange operasjoner i kampanje 2 som er åpne.
 - **Tegning.** `renderAll()` i `grensesnitt/faner.js` tegner grensesnittet på nytt
   fra `S`. Slagmarken tegnes på et lerret (`grafikk/`).
 

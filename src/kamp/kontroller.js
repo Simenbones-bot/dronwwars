@@ -22,8 +22,22 @@ import {
 } from './kamp.js';
 import { run } from './simulering.js';
 import { augButtons } from '../kampanje/fremstot.js';
-import { bopt, cmdMax, DAILY, DIFF, ENDLESS, enemy, FREE, op } from '../kampanje/kampanje.js';
-import { OPS } from '../kampanje/operasjoner.js';
+import {
+  bopt,
+  C2,
+  campNo,
+  campOps,
+  cmdMax,
+  DAILY,
+  DIFF,
+  ENDLESS,
+  enemy,
+  FREE,
+  isC2,
+  op,
+} from '../kampanje/kampanje.js';
+/** Om operasjonen er den siste i sin kampanje. */
+const lastOp = () => campNo(S.op) === campOps(S.op).length - 1;
 import { S, save } from '../lagring/lagring.js';
 
 let wgBusy = false;
@@ -121,7 +135,7 @@ export function renderEnd() {
       main = `<button class="ghost" data-act="newrun">Nytt fremstøt</button>`;
     }
   } else if (RI.practice) main = `<button class="ghost" data-act="retry">Tilbake</button>`;
-  else if (camp && win && S.op < OPS.length - 1 && !RI.replay)
+  else if (camp && win && !lastOp() && !RI.replay)
     main = `<button class="ghost" data-act="next">Neste operasjon</button>`;
   else
     main = `<button class="ghost" data-act="retry">${win ? 'Spill igjen' : 'Prøv igjen'}</button>`;
@@ -143,14 +157,16 @@ export function actsHtml(r) {
       : S.run.offer
         ? `<button class="go" data-act="tab" data-v="kamp">Velg forsterkning</button>`
         : `<button class="go" data-act="retry">Neste runde</button>`;
-  else if (camp && win && S.op < OPS.length - 1 && !RI.replay)
+  else if (camp && win && !lastOp() && !RI.replay)
     a += `<button class="go" data-act="next">Neste operasjon</button><button class="ghost" data-act="retry">Spill igjen</button>`;
   else
     a += `<button class="${win ? 'ghost' : 'go'}" data-act="retry">${S.op === FREE ? 'Ny fri kamp' : win ? 'Spill igjen' : 'Juster og prøv igjen'}</button>`;
   if (RI.mode === 'daily' && !RI.practice && !RI.replay)
     a += `<button class="ghost" data-act="share">${navigator.share ? 'Del resultatet' : 'Kopier resultatet'}</button>`;
-  if (camp && win && S.op === OPS.length - 1 && !RI.replay)
-    a += `<p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Kampanjen er vunnet. Prøv fremstøt.</p>`;
+  if (camp && win && lastOp() && !RI.replay)
+    a += isC2(S.op)
+      ? `<p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Krigen er vunnet. Prøv fremstøt eller dagens oppdrag.</p>`
+      : `<button class="go" data-act="op" data-i="${C2}">Til kampanje 2</button><p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Kampanjen er vunnet. «Motoffensiven» er åpen.</p>`;
   return a;
 }
 

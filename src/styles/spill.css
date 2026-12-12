@@ -172,6 +172,25 @@ h1 {
   background: var(--warm);
   display: block;
 }
+/* Kampanje 2 i operasjonslisten: eget skille og kantete nummer. */
+.pipsep {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0 2px 0 6px;
+  border-left: 2px solid var(--line);
+  color: var(--mute);
+  font:
+    700 13px "Barlow Condensed",
+    "Arial Narrow",
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.pip.c2 b {
+  border-radius: 5px;
+}
 .rulebox {
   border: 2px solid var(--warm);
   border-radius: 8px;
