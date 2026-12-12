@@ -3,7 +3,7 @@
  * sluttkortet over kartet.
  */
 
-import { check, fleet } from '../fabrikk/fabrikk.js';
+import { check, fleet, noHarm } from '../fabrikk/fabrikk.js';
 import { $, clone, esc, MQ, TOUCH } from '../grensesnitt/hjelpere.js';
 import {
   B,
@@ -32,7 +32,7 @@ export function renderCtrls() {
     run = mode === 'run' || mode === 'ending';
   let h = '';
   const sp = `<div class="seg" role="group" aria-label="Fart">${[1, 2, 4].map((v) => `<button data-act="speed" data-v="${v}" aria-pressed="${speed === v}">${v}×</button>`).join('')}</div>`;
-  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div>`;
+  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div><button class="ghost" data-act="gfx" aria-pressed="${S.gfx === 'enkel'}" title="Enkel grafikk tegner slagmarken med lavere oppløsning og færre partikler, så kampen går jevnere på svake telefoner.">Grafikk: ${S.gfx === 'enkel' ? 'enkel' : 'auto'}</button>`;
   if (run) {
     h += `<button class="go alt" data-act="pause" ${mode === 'ending' ? 'disabled' : ''}>${paused ? 'Fortsett' : 'Pause'}</button><div id="cmds"></div>${sp}<button class="ghost" data-act="skip" ${mode === 'ending' ? 'disabled' : ''}><span class="lg">Hopp til resultatet</span><span class="sh">Hopp over</span></button>${extra}`;
     if (RI.label) h += `<p class="muted" style="margin:0">${esc(RI.label)}</p>`;
@@ -45,6 +45,7 @@ export function renderCtrls() {
       h += `<button class="go" data-act="start" ${c.ok ? '' : 'disabled'}>${mode === 'done' ? 'Ny kamp' : 'Start kamp'}</button>`;
       if (!c.ok)
         h += `<p class="warn" style="margin:0">${c.lk ? esc(c.lk) : c.rv ? 'Dagens regel: ' + esc(c.rv) : c.t.drones ? 'Styrken er over grensene. Juster i fabrikken.' : 'Fabrikken har ingen droner i ordre.'}</p>`;
+      else if (noHarm(fleet())) h += `<p class="warn" style="margin:0">${esc(noHarm(fleet()))}</p>`;
     }
     h += sp + extra;
     if (S.op !== FREE && S.op !== DAILY)
@@ -147,7 +148,7 @@ export function actsHtml(r) {
   else
     a += `<button class="${win ? 'ghost' : 'go'}" data-act="retry">${S.op === FREE ? 'Ny fri kamp' : win ? 'Spill igjen' : 'Juster og prøv igjen'}</button>`;
   if (RI.mode === 'daily' && !RI.practice && !RI.replay)
-    a += `<button class="ghost" data-act="share">Kopier resultatet</button>`;
+    a += `<button class="ghost" data-act="share">${navigator.share ? 'Del resultatet' : 'Kopier resultatet'}</button>`;
   if (camp && win && S.op === OPS.length - 1 && !RI.replay)
     a += `<p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Kampanjen er vunnet. Prøv fremstøt.</p>`;
   return a;

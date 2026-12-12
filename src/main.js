@@ -12,6 +12,7 @@ import './grensesnitt/hendelser.js';
 import { discover, renderSyn } from './forskning/forskning.js';
 import { colors } from './grafikk/farger.js';
 import { resize, setTerr, terr, terrain } from './grafikk/kart.js';
+import { applyQuality } from './grafikk/kvalitet.js';
 import { draw } from './grafikk/slagmark.js';
 import { renderAll, renderNav, TABS } from './grensesnitt/faner.js';
 import { $ } from './grensesnitt/hjelpere.js';
@@ -56,6 +57,7 @@ function start() {
   TABS.forEach(([k]) => {
     $('v-' + k).hidden = k !== S.tab;
   });
+  applyQuality();
   const ro = new ResizeObserver(() => resize());
   ro.observe($('field'));
   const re = () => {

@@ -17,8 +17,13 @@ export let shake = 0;
 export function setShake(v) {
   return (shake = v);
 }
+/* Høyeste antall partikler samtidig. Lavere med enkel grafikk. */
+export let PMAX = 900;
+export function setPMAX(v) {
+  return (PMAX = v);
+}
 function part(o) {
-  if (P.length < 900)
+  if (P.length < PMAX)
     P.push(
       Object.assign(
         {

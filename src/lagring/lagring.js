@@ -62,6 +62,8 @@ export function fresh() {
     syn: {},
     // Nye spillere låser opp deler gjennom kampanjen (se UNLOCK i deler.js).
     allParts: false,
+    // Grafikk: «auto» senker oppløsningen selv ved behov, «enkel» er alltid lav.
+    gfx: 'auto',
   };
 }
 export function newRunObj(best) {
@@ -158,6 +160,7 @@ export function migrate() {
   }
   // Lagringer fra før delene ble låst, beholder alle deler.
   if (S.allParts == null) S.allParts = true;
+  if (!S.gfx) S.gfx = 'auto';
   if (S.ic === undefined) S.ic = null;
   if (!S.syn) S.syn = {};
   if (!S.run.aug) S.run.aug = {};

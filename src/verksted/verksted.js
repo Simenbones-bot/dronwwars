@@ -396,6 +396,14 @@ function hints(d, st) {
     else if (w.spd && fs.speed !== st.speed)
       L.push(`${w.n} i denne operasjonen: farten blir ${fs.speed} i stedet for ${st.speed}.`);
   }
+  if (m.weapon === 'jam' || m.weapon === 'scout')
+    L.push(
+      'Støttedrone: den kan ikke skade fienden selv. Bestill den sammen med kamikaze, maskinkanon eller bombefly.',
+    );
+  else if (m.weapon === 'intc')
+    L.push(
+      'Avskjæreren treffer bare droner. For å skade fiendens base trenger du også kamikaze, maskinkanon eller bombefly.',
+    );
   const ad = addsOf(m);
   if (ad.includes('ecm') && m.link !== 'radio')
     L.push('Antistøyantennen hjelper bare radiostyrte droner. Her er den dødvekt.');

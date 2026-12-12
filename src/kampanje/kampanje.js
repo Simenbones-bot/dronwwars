@@ -371,7 +371,7 @@ export function renderOp() {
     const x = dgen(),
       ds = dstate(),
       sk = S.daily.streak || 0;
-    h += `<div class="rulebox"><b>Dagens regel: ${esc(x.rn)}</b><span>${esc(x.rd)}</span></div><div class="runbox"><span>I dag<br><b>${ds.best ? starTxt(ds.best) : 'Ikke løst'}</b></span><span>Forsøk<br><b>${ds.tries}</b></span><span>På rad<br><b>${sk} ${sk === 1 ? 'dag' : 'dager'}</b></span></div><p class="muted" style="margin:-4px 0 10px;font-size:13px">Nytt oppdrag om ${untilMidnight()}.${ds.tries ? ` <button class="linkish" data-act="share">Kopier resultatet</button>` : ''}</p>`;
+    h += `<div class="rulebox"><b>Dagens regel: ${esc(x.rn)}</b><span>${esc(x.rd)}</span></div><div class="runbox"><span>I dag<br><b>${ds.best ? starTxt(ds.best) : 'Ikke løst'}</b></span><span>Forsøk<br><b>${ds.tries}</b></span><span>På rad<br><b>${sk} ${sk === 1 ? 'dag' : 'dager'}</b></span></div><p class="muted" style="margin:-4px 0 10px;font-size:13px">Nytt oppdrag om ${untilMidnight()}.${ds.tries ? ` <button class="linkish" data-act="share">${navigator.share ? 'Del resultatet' : 'Kopier resultatet'}</button>` : ''}</p>`;
   }
   if (S.op === ENDLESS) {
     const a = S.run.aug || {},

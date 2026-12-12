@@ -83,6 +83,7 @@ src/
     kart.js             Lerretet og det topografiske kartet
     slagmark.js         Tegner droner, baser, vær og oppstilling
     partikler.js        Eksplosjoner, røyk, sporlys, krater
+    kvalitet.js         Grafikkvalitet: senker oppløsning og partikler når kampen hakker
     tegninger.js        SVG-tegninger av droner og deler
     ikoner.js           Ikoner
   grensesnitt/

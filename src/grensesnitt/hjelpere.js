@@ -22,3 +22,15 @@ export const mmss = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60))
 export const $ = (id) => document.getElementById(id);
 export const MQ = matchMedia('(max-width:700px)');
 export const TOUCH = matchMedia('(pointer: coarse)').matches;
+/* Kort vibrasjon på telefoner som støtter det. Følger lydvalget, så «Lyd: av»
+   også slår av vibrasjonen. */
+let lastBuzz = 0;
+export function buzz(p, on) {
+  if (!on || !navigator.vibrate) return;
+  const t = performance.now();
+  if (t - lastBuzz < 400) return;
+  lastBuzz = t;
+  try {
+    navigator.vibrate(p);
+  } catch (e) {}
+}
