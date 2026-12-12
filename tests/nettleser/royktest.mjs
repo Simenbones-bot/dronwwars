@@ -1,0 +1,125 @@
+/**
+ * Røyktest i nettleseren: spiller gjennom det en ny spiller gjør, på mobil og
+ * desktop, og feiler hvis siden kaster en feil eller noe viktig mangler.
+ *
+ * Kjør etter `npm run build` med `npm run test:nettleser`. Testen starter selv
+ * `vite preview` på port 4199 og bruker Playwright med Chromium. Den kjører i
+ * GitHub Actions på hver pull request (se .github/workflows/nettleser.yml).
+ * Den kjøres ikke i `npm test`, fordi Netlify ikke har en nettleser.
+ */
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+
+// Playwright finnes som global pakke i skyøkta og installeres i GitHub Actions.
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+
+const PORT = 4199;
+const URL = `http://localhost:${PORT}/`;
+
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], {
+  stdio: 'ignore',
+});
+async function ventPaaServer() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(URL)).ok) return;
+    } catch (e) {}
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error('Fikk ikke kontakt med vite preview');
+}
+
+async function spill(navn, oppsett) {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext(oppsett);
+  const p = await ctx.newPage();
+  const feil = [];
+  p.on('pageerror', (e) => feil.push(e.message));
+  p.on('console', (m) => m.type() === 'error' && feil.push(m.text()));
+  const synlig = (sel) => p.locator(sel + ':visible').first();
+  const steg = (t) => console.log(`  ${navn}: ${t}`);
+
+  await p.goto(URL);
+  await p.waitForTimeout(600);
+  steg('startsiden lastet');
+
+  // Bygg den tomme dronen ferdig i verkstedet.
+  await synlig('#tabs [data-v="verksted"]').click();
+  for (const [c, k] of [
+    ['motor', 'eco'],
+    ['sensor', 'cam'],
+    ['link', 'radio'],
+    ['weapon', 'kami'],
+  ]) {
+    await synlig(`[data-act="tcat"][data-c="${c}"]`).click();
+    await synlig(`.part[data-c="${c}"][data-k="${k}"]`).click();
+  }
+  const ferdig = await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('dronefabrikken.v1'));
+    return s.designs[0].m;
+  });
+  assert.deepEqual(
+    [ferdig.motor, ferdig.sensor, ferdig.link, ferdig.weapon],
+    ['eco', 'cam', 'radio', 'kami'],
+  );
+  steg('dronen er bygget');
+
+  // Låste deler skal ikke kunne monteres av en ny spiller.
+  await synlig('[data-act="tcat"][data-c="sensor"]').click();
+  await synlig('.part[data-c="sensor"][data-k="th"]').click({ force: true });
+  const sensor = await p.evaluate(
+    () => JSON.parse(localStorage.getItem('dronefabrikken.v1')).designs[0].m.sensor,
+  );
+  assert.equal(sensor, 'cam', 'en låst del ble montert');
+  steg('låst del ble stoppet');
+
+  // Bestill i fabrikken.
+  await synlig('#tabs [data-v="fabrikk"]').click();
+  await synlig('[data-act="max"][data-i="0"]').click();
+  steg('bestilt i fabrikken');
+
+  // Start kampen, hopp til resultatet og sjekk at den ble ferdig.
+  await synlig('#tabs [data-v="kamp"]').click();
+  await synlig('[data-act="start"]').click();
+  await p.waitForTimeout(1500);
+  await synlig('[data-act="skip"]').click();
+  await p.waitForTimeout(3000);
+  const res = await p.evaluate(() => JSON.parse(localStorage.getItem('dronefabrikken.v1')).last);
+  assert.ok(res, 'kampen lagret ikke noe resultat');
+  steg('kampen er ferdig');
+
+  // Etterrapporten og de andre fanene skal tegnes uten feil.
+  for (const t of ['rapport', 'forskning', 'verksted', 'fabrikk', 'kamp']) {
+    await synlig(`#tabs [data-v="${t}"]`).click();
+    await p.waitForTimeout(150);
+  }
+  steg('alle faner tegnet');
+
+  // Lag en kode av fremgangen og les den inn igjen.
+  await p.locator('.savebox summary').click();
+  await synlig('[data-act="saveExport"]').click();
+  const kode = await p.inputValue('#saveCode');
+  assert.match(kode, /^DF1\./);
+  await synlig('[data-act="saveImport"]').click();
+  await synlig('[data-act="saveImport"]').click();
+  steg('kode for fremgangen virker');
+
+  assert.deepEqual(feil, [], `feil i nettleseren (${navn})`);
+  await browser.close();
+}
+
+let kode = 0;
+try {
+  await ventPaaServer();
+  console.log('Røyktest i nettleseren');
+  await spill('mobil', { ...devices['Pixel 7'] });
+  await spill('desktop', { viewport: { width: 1366, height: 900 } });
+  console.log('Alt i orden.');
+} catch (e) {
+  console.error(e);
+  kode = 1;
+} finally {
+  server.kill();
+}
+process.exit(kode);

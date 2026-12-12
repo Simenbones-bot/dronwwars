@@ -32,6 +32,7 @@ npm test           # regresjonstest av kampmotoren (node:test, ingen pakker)
 npm run build      # bygger til dist/
 npm run preview    # serverer dist/ lokalt i skyøkta
 npm run fasit      # lager ny fasit for motortesten (bare ved bevisste regelendringer)
+npm run test:nettleser  # røyktest i Chromium (etter build). Kjører også i GitHub Actions
 ```
 
 Krav: Node 22.12 eller nyere (samme som Netlify bruker, se `netlify.toml`).
@@ -97,6 +98,8 @@ tests/
   motor.test.js         Regresjonstest for motoren
   scenarier.js          Faste scenarier testen kjører
   fasit/motor.json      Fasit laget fra den opprinnelige enfilsversjonen
+  nettleser/royktest.mjs  Spiller gjennom spillet i Chromium på mobil og desktop
+.github/workflows/nettleser.yml  Kjører motortest, bygg og røyktest på hver pull request
 ```
 
 ## Hvordan koden henger sammen
