@@ -2809,8 +2809,8 @@ body.dragging * {
     padding-bottom: 6px;
   }
   body.live .field {
-    height: calc(100vh - 190px);
-    height: calc(100svh - 190px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(100vh - 242px);
+    height: calc(100svh - 242px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     min-height: 360px;
     touch-action: none;
     border-radius: 12px;
@@ -2967,4 +2967,54 @@ body.dragging * {
     font-size: 13px;
     line-height: 1.25;
   }
+}
+
+/* Plan før kampen og formasjon under kampen */
+.planpick {
+  display: grid;
+  gap: 4px;
+}
+.planpick .opts.plans {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.planpick .opt {
+  min-height: 52px;
+}
+.planpick p {
+  margin: 0;
+  font-size: 13px;
+}
+.forms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.forms button {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 6px 4px;
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.forms button small {
+  display: block;
+  font-weight: 400;
+  color: var(--mute);
+  font-size: 12px;
+}
+.forms button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--panel);
+}
+.forms button[aria-pressed="true"] small {
+  color: inherit;
+}
+.forms button:disabled {
+  opacity: 0.45;
 }

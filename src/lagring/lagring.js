@@ -36,6 +36,9 @@ export function fresh() {
     revealed: {},
     wg: 3,
     wgRes: null,
+    // Kampplanen spilleren velger før kampen, og den som ble brukt sist.
+    plan: 'attack',
+    lastPlan: null,
     last: null,
     sound: true,
     free: {
@@ -147,6 +150,7 @@ export function migrate() {
     if (!S[k]) S[k] = f[k];
   for (const k of ['wg', 'sound', 'intro', 'cmp', 'tab', 'diff']) if (S[k] == null) S[k] = f[k];
   if (!S.free.wx) S.free.wx = 'klar';
+  if (!S.plan) S.plan = 'attack';
   if (S.op > DAILY) S.op = 0;
   if (!S.daily) S.daily = {};
   if (S.school == null) S.school = true;

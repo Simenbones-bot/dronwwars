@@ -80,9 +80,21 @@ async function spill(navn, oppsett) {
   steg('bestilt i fabrikken');
 
   // Start kampen, hopp til resultatet og sjekk at den ble ferdig.
+  // Velg plan før kampen og bytt formasjon underveis.
   await synlig('#tabs [data-v="kamp"]').click();
+  await synlig('[data-act="plan"][data-v="hunt"]').click();
+  const plan = await p.evaluate(() => JSON.parse(localStorage.getItem('dronefabrikken.v1')).plan);
+  assert.equal(plan, 'hunt', 'planen ble ikke lagret');
   await synlig('[data-act="start"]').click();
   await p.waitForTimeout(1500);
+  await synlig('[data-act="form"][data-v="venstre"]').click();
+  await p.waitForTimeout(200);
+  assert.equal(
+    await synlig('[data-act="form"][data-v="venstre"]').getAttribute('aria-pressed'),
+    'true',
+    'formasjonen ble ikke byttet',
+  );
+  steg('plan valgt og formasjon byttet');
   await synlig('[data-act="skip"]').click();
   await p.waitForTimeout(3000);
   const res = await p.evaluate(() => JSON.parse(localStorage.getItem('dronefabrikken.v1')).last);

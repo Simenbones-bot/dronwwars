@@ -19,7 +19,7 @@ import { hover, nameOf, renderTip, setHover } from '../grensesnitt/verktoytips.j
 import { renderCmds, renderCtrls, renderEnd } from './kontroller.js';
 import { FEED, onEv, renderFeed, setFEED } from './logg.js';
 import { renderReport } from './rapport.js';
-import { battle, command, step } from './simulering.js';
+import { battle, command, FORMS, formOf, planOf, step, VAKT_T } from './simulering.js';
 import { WX } from './vaer.js';
 import { dkey, dkeyOf, dstate } from '../kampanje/dagens.js';
 import { augs, pickAug } from '../kampanje/fremstot.js';
@@ -30,9 +30,11 @@ import {
   DAILY,
   ENDLESS,
   enemy,
+  FORMNAVN,
   FREE,
   op,
   opKey,
+  PLANNAVN,
   renderOp,
 } from '../kampanje/kampanje.js';
 import { OPS } from '../kampanje/operasjoner.js';
@@ -147,6 +149,12 @@ export function launchBattle(F, E, seed, info, opt) {
   $('pop').className = 'pop';
   $('coach').hidden = true;
   $('coach').textContent = '';
+  if (planOf(B, 1))
+    FEED.unshift({
+      h: `<span class="r">${esc(RI.cmdr || 'Fienden')}</span> har valgt planen <b>${esc(PLANNAVN[planOf(B, 1)][0])}</b>`,
+      born: performance.now(),
+    });
+  renderFeed();
   cmdLeft = RI.replay ? 0 : RI.cmax;
   cmdNext = 0;
   setPick(false);
@@ -221,6 +229,7 @@ export function startBattle() {
     E = clone(enemy().fleet),
     seed = (Date.now() % 100000) + 1;
   S.last = clone(F);
+  S.lastPlan = S.plan || 'attack';
   if (S.op === ENDLESS && augs().pd) F.defs.point = (F.defs.point || 0) + augs().pd;
   tut('battle');
   launchBattle(F, E, seed, {
@@ -267,6 +276,20 @@ export function issue(k, id) {
     cmdKey = '';
     renderCmds();
   }
+  if (paused) {
+    draw();
+    hud();
+  }
+  return true;
+}
+/** Bytter formasjon. Koster ingen ordre og kan gjøres så ofte du vil. */
+export function setForm(f) {
+  if (!B || mode !== 'run' || RI.replay || !formOf(B, 0)) return false;
+  if (!command(B, 0, 'form', FORMS.indexOf(f) + 1)) return false;
+  RI.kinds.form = 1;
+  sfx('cmd', 300, 1);
+  cmdKey = '';
+  renderCmds();
   if (paused) {
     draw();
     hud();
@@ -415,6 +438,15 @@ export function hud() {
   const C0 = B.cmd[0],
     C1 = B.cmd[1],
     a = [];
+  if (planOf(B, 0))
+    a.push([
+      PLANNAVN[planOf(B, 0)][0] +
+        (planOf(B, 0) === 'guard' && B.t >= VAKT_T ? ': motangrep' : '') +
+        ' · ' +
+        FORMNAVN[formOf(B, 0)].toLowerCase(),
+      '',
+    ]);
+  if (planOf(B, 1)) a.push(['Fienden: ' + PLANNAVN[planOf(B, 1)][0].toLowerCase(), 'r']);
   if (C0.fo && C0.fu > B.t) {
     const tg = B.byId[C0.fo];
     if (tg && tg.alive)

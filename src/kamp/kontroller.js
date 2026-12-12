@@ -20,9 +20,20 @@ import {
   speed,
   starsFor,
 } from './kamp.js';
-import { run } from './simulering.js';
+import { BEATS, formOf, run } from './simulering.js';
 import { augButtons } from '../kampanje/fremstot.js';
-import { bopt, cmdMax, DAILY, DIFF, ENDLESS, enemy, FREE, op } from '../kampanje/kampanje.js';
+import {
+  bopt,
+  cmdMax,
+  DAILY,
+  DIFF,
+  ENDLESS,
+  enemy,
+  FORMNAVN,
+  FREE,
+  op,
+  PLANNAVN,
+} from '../kampanje/kampanje.js';
 import { OPS } from '../kampanje/operasjoner.js';
 import { S, save } from '../lagring/lagring.js';
 
@@ -42,6 +53,7 @@ export function renderCtrls() {
     else if (S.op === ENDLESS && S.run.offer)
       h += `<p style="margin:0;color:var(--blue);font-weight:600">Velg en forsterkning i operasjonskortet før neste runde.</p>`;
     else {
+      h += planPick();
       h += `<button class="go" data-act="start" ${c.ok ? '' : 'disabled'}>${mode === 'done' ? 'Ny kamp' : 'Start kamp'}</button>`;
       if (!c.ok)
         h += `<p class="warn" style="margin:0">${c.lk ? esc(c.lk) : c.rv ? 'Dagens regel: ' + esc(c.rv) : c.t.drones ? 'Styrken er over grensene. Juster i fabrikken.' : 'Fabrikken har ingen droner i ordre.'}</p>`;
@@ -61,6 +73,18 @@ export function renderCtrls() {
   setCmdKey('');
   if (run) renderCmds();
 }
+/* Valg av plan før kampen: tre store knapper og hva den valgte gjør. */
+export function planPick() {
+  const p = S.plan || 'attack';
+  return `<div class="planpick"><span class="muted">Plan for kampen</span><div class="opts plans" role="group" aria-label="Plan for kampen">${['guard', 'attack', 'hunt'].map((k) => `<button class="opt" data-act="plan" data-v="${k}" aria-pressed="${p === k}"><b>${PLANNAVN[k][0]}</b><small>slår ${PLANNAVN[BEATS[k]][0].toLowerCase()}</small></button>`).join('')}</div><p class="muted">${esc(PLANNAVN[p][1])}</p></div>`;
+}
+/* Formasjonsknappene under kampen, i samme rekkefølge som på kartet. */
+function formRow(off) {
+  const f = formOf(B, 0);
+  if (!f) return '';
+  const hk = { venstre: 'tast Q', midt: 'tast W', hoyre: 'tast E', spre: 'tast S' };
+  return `<div class="forms" role="group" aria-label="Formasjon">${['venstre', 'midt', 'hoyre', 'spre'].map((k) => `<button data-act="form" data-v="${k}" aria-pressed="${f === k}" ${off ? 'disabled' : ''}>${FORMNAVN[k]}${TOUCH ? '' : `<small>${hk[k]}</small>`}</button>`).join('')}</div>`;
+}
 export function renderCmds() {
   const el = $('cmds');
   if (!el || !B) return;
@@ -76,12 +100,23 @@ export function renderCmds() {
   const rq = B.rq[0].length,
     auto = Math.max(0, Math.ceil(B.autoRes - B.t));
   const hint = MQ.matches && mode === 'run' ? (pickMode ? PICKTXT : COACH) : '',
-    key = JSON.stringify([cmdLeft, Math.ceil(cd), act, off, max, rq, rq ? auto : 0, hint]);
+    key = JSON.stringify([
+      cmdLeft,
+      Math.ceil(cd),
+      act,
+      off,
+      max,
+      rq,
+      rq ? auto : 0,
+      hint,
+      formOf(B, 0),
+    ]);
   if (key === cmdKey) return;
   setCmdKey(key);
   const b = (k, lbl, hk) =>
     `<button data-act="cmd" data-k="${k}" aria-pressed="${!!act[k]}" ${off || ((k !== 'focus' || !pickMode) && (cmdLeft <= 0 || cd > 0)) ? 'disabled' : ''}>${lbl}${TOUCH ? '' : `<small>${hk}</small>`}</button>`;
   el.innerHTML =
+    formRow(off) +
     `<div class="cmds">${b('focus', 'Prioriter mål', 'tast F')}${b('regroup', 'Trekk tilbake', 'tast T')}${b('charge', 'Fullt angrep', 'tast A')}</div><p class="muted${hint ? ' tipline' : ''}" style="margin:6px 0 0;font-size:13px">${hint ? esc(hint) : RI.replay ? 'Ordrene spilles av slik du ga dem.' : `Ordrer igjen: ${cmdLeft} av ${max}${cd > 0 && cmdLeft > 0 ? ` · klar om ${Math.ceil(cd)} s` : ''}. Virker også på pause.`}</p>` +
     (RI.hadRes
       ? rq
