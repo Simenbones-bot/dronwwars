@@ -28,6 +28,7 @@ const ACH = [
   ['run10', 'Fremstøt 10', 'Nå runde 10 i fremstøt.'],
   ['star3', 'Perfeksjonist', 'Få tre stjerner på en operasjon.'],
   ['camp', 'Generalstab', 'Vinn hele kampanjen.'],
+  ['camp2', 'Krigen er vunnet', 'Vinn kampanje 2, «Motoffensiven».'],
   ['reserve', 'Reservene avgjør', 'Vinn en kamp der du sendte reserven selv.'],
   ['syn4', 'Ingeniør', 'Oppdag fire kombinasjoner.'],
   ['syn8', 'Sjefsingeniør', 'Oppdag alle kombinasjonene.'],

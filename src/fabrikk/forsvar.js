@@ -42,6 +42,24 @@ export const DEF = {
     jam: 150,
   },
 };
+/* Bakkeforsvar som bare finnes på havkart (kampanje 2). Egen tabell, så
+   landkampene er som før. Ubåtvernet står i vannkanten ved havnen. */
+export const SEADEF = {
+  asw: {
+    n: 'Ubåtvern',
+    d: 'Sonarbøyer og dypvannsbomber ved havnen. Treffer bare undervannsdroner.',
+    c: 140,
+    t: 3,
+    ch: 0,
+    hp: 120,
+    rng: 170,
+    cd: 1.1,
+    dmg: 16,
+    acc: 0.6,
+  },
+};
+/** Alt bakkeforsvar, også det som bare finnes på havkart. */
+export const ALLDEF = { ...DEF, ...SEADEF };
 export function totals(fleet) {
   let c = 0,
     t = 0,
@@ -54,11 +72,11 @@ export function totals(fleet) {
     ch += s.chips * d.count;
     n += d.count;
   });
-  for (const k in DEF) {
+  for (const k in ALLDEF) {
     const q = fleet.defs[k] || 0;
-    c += DEF[k].c * q;
-    t += DEF[k].t * q;
-    ch += DEF[k].ch * q;
+    c += ALLDEF[k].c * q;
+    t += ALLDEF[k].t * q;
+    ch += ALLDEF[k].ch * q;
   }
   return {
     credits: c,

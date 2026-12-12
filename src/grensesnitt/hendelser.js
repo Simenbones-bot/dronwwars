@@ -73,6 +73,7 @@ import {
   renderEditor,
   renderLib,
   setDelAsk,
+  setDomain,
   setFLY,
   setShowTpl,
   setTRAYCAT,
@@ -169,6 +170,7 @@ document.addEventListener('click', (e) => {
     changed();
   } else if (a === 'undo') undo();
   else if (a === 'mod') equip(t.dataset.c, t.dataset.k);
+  else if (a === 'domain') setDomain(t.dataset.v);
   else if (a === 'addon') addOn(t.dataset.k);
   else if (a === 'unadd') unAdd(+t.dataset.i);
   else if (a === 'tcat') {
@@ -213,7 +215,7 @@ document.addEventListener('click', (e) => {
   } else if (a === 'def') {
     snap();
     const k = t.dataset.k;
-    S.defs[k] = Math.max(0, Math.min(2, S.defs[k] + +t.dataset.v));
+    S.defs[k] = Math.max(0, Math.min(2, (S.defs[k] || 0) + +t.dataset.v));
     changed();
   } else if (a === 'topp') {
     S.test.opp = t.dataset.v;
@@ -390,6 +392,16 @@ document.addEventListener('click', (e) => {
         ? 'Sikker? Trykk igjen for å tilbakestille'
         : 'Sikker? Klikk igjen for å tilbakestille';
     }
+  } else if (a === 'testall') {
+    S.testAll = !S.testAll;
+    save();
+    renderAll();
+    toast(
+      S.testAll ? 'Alle nivåer er åpne' : 'Vanlige nivåer',
+      S.testAll
+        ? 'Testmodus: alle operasjoner i begge kampanjer og alle deler er åpne.'
+        : 'Bare nivåene du har spilt deg fram til er åpne igjen.',
+    );
   } else if (a === 'gfx') {
     S.gfx = S.gfx === 'enkel' ? 'auto' : 'enkel';
     // Tilbake til «auto» prøver full oppløsning igjen.

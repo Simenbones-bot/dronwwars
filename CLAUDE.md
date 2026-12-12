@@ -72,7 +72,8 @@ src/
     forsvar.js          Bakkeforsvar og kostnad for en bestilling (ren logikk)
     fabrikk.js          Fabrikken og kortet «Din styrke»
   kampanje/
-    operasjoner.js      Operasjoner, fienden som tilpasser seg, dagens oppdrag (ren logikk)
+    operasjoner.js      Operasjoner (OPS og kampanje 2 i OPS2), fienden som tilpasser seg,
+                        dagens oppdrag (ren logikk)
     kampanje.js         Valgt operasjon, fiende, sjef, vanskelighetsgrad
     dagens.js           Dagens oppdrag i grensesnittet
     fremstot.js         Fremstøt og forsterkninger
@@ -125,6 +126,19 @@ android/                Android-prosjektet fra Capacitor (Gradle). Web-filene ko
 - **Hendelser.** Knapper har `data-act="…"`. Den felles lytteren i
   `grensesnitt/hendelser.js` avgjør hva som skjer. Dra og slipp ligger i
   `verksted/dra.js`. Begge importeres i `main.js` for å registrere lytterne.
+- **Kampanjer i `S.op`.** 0–6 er kampanje 1, så kommer fri kamp (`FREE`), fremstøt
+  (`ENDLESS`) og dagens oppdrag (`DAILY`). Kampanje 2 ligger etter dem fra `C2`
+  (10–16), så gamle lagringer beholder sine indekser. Bruk `isCamp`, `isC2`,
+  `campOps` og `campNo` i `kampanje/kampanje.js` i stedet for `S.op < FREE`.
+  `S.unlocked2` sier hvor mange operasjoner i kampanje 2 som er åpne.
+- **Havkart og undervannsdroner (kampanje 2).** Operasjoner med `map` (se
+  `SEAMAP` i `operasjoner.js`) får et større kart med hav under `seaLine(h)`.
+  Undervannsdeler ligger i `SEA` i `deler.js`, ikke i `MOD`, og ubåtvernet i
+  `SEADEF` i `forsvar.js`, så landkampene og motorfasiten er uendret. Bruk
+  `part(c, k)`, `isSub(m)`, `partsFor(c, sub)` og `ALLDEF` når koden må tåle
+  begge. I motoren ligger undervannsdroner i `L.sub` og styres av `subAct`.
+  Luftdroner og luftvern ser dem ikke. Kartstørrelsen i grafikken er `W`, `H`
+  og `SEA` i `grafikk/kart.js`, og de settes fra kampen eller valgt operasjon.
 - **Tegning.** `renderAll()` i `grensesnitt/faner.js` tegner grensesnittet på nytt
   fra `S`. Slagmarken tegnes på et lerret (`grafikk/`).
 

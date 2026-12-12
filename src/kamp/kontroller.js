@@ -25,6 +25,9 @@ import { BEATS, formOf, run } from './simulering.js';
 import { augButtons } from '../kampanje/fremstot.js';
 import {
   bopt,
+  C2,
+  campNo,
+  campOps,
   cmdMax,
   DAILY,
   DIFF,
@@ -32,10 +35,13 @@ import {
   enemy,
   FORMNAVN,
   FREE,
+  isC2,
   op,
   PLANNAVN,
 } from '../kampanje/kampanje.js';
 import { OPS } from '../kampanje/operasjoner.js';
+/** Om operasjonen er den siste i sin kampanje. */
+const lastOp = () => campNo(S.op) === campOps(S.op).length - 1;
 import { S, save } from '../lagring/lagring.js';
 
 let wgBusy = false;
@@ -44,7 +50,7 @@ export function renderCtrls() {
     run = mode === 'run' || mode === 'ending';
   let h = '';
   const sp = `<div class="seg" role="group" aria-label="Fart">${[1, 2, 4].map((v) => `<button data-act="speed" data-v="${v}" aria-pressed="${speed === v}">${v}×</button>`).join('')}</div>`;
-  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div><button class="ghost" data-act="gfx" aria-pressed="${S.gfx === 'enkel'}" title="Enkel grafikk tegner slagmarken med lavere oppløsning og færre partikler, så kampen går jevnere på svake telefoner.">Grafikk: ${S.gfx === 'enkel' ? 'enkel' : 'auto'}</button>`;
+  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div><button class="ghost" data-act="gfx" aria-pressed="${S.gfx === 'enkel'}" title="Enkel grafikk tegner slagmarken med lavere oppløsning og færre partikler, så kampen går jevnere på svake telefoner.">Grafikk: ${S.gfx === 'enkel' ? 'enkel' : 'auto'}</button><button class="ghost" data-act="testall" aria-pressed="${!!S.testAll}" title="Testmodus åpner alle operasjoner i begge kampanjer og alle deler. Fremgangen din beholdes når du skrur den av.">Alle nivåer: ${S.testAll ? 'åpne' : 'vanlig'}</button>`;
   if (run) {
     h += `<button class="go alt" data-act="pause" ${mode === 'ending' ? 'disabled' : ''}>${paused ? 'Fortsett' : 'Pause'}</button><div id="cmds"></div>${sp}<button class="ghost" data-act="skip" ${mode === 'ending' ? 'disabled' : ''}><span class="lg">Hopp til resultatet</span><span class="sh">Hopp over</span></button>${extra}`;
     if (RI.label) h += `<p class="muted" style="margin:0">${esc(RI.label)}</p>`;
@@ -198,7 +204,7 @@ export function renderEnd() {
       main = `<button class="ghost" data-act="newrun">Nytt fremstøt</button>`;
     }
   } else if (RI.practice) main = `<button class="ghost" data-act="retry">Tilbake</button>`;
-  else if (camp && win && S.op < OPS.length - 1 && !RI.replay)
+  else if (camp && win && !lastOp() && !RI.replay)
     main = `<button class="ghost" data-act="next">Neste operasjon</button>`;
   else
     main = `<button class="ghost" data-act="retry">${win ? 'Spill igjen' : 'Prøv igjen'}</button>`;
@@ -220,14 +226,16 @@ export function actsHtml(r) {
       : S.run.offer
         ? `<button class="go" data-act="tab" data-v="kamp">Velg forsterkning</button>`
         : `<button class="go" data-act="retry">Neste runde</button>`;
-  else if (camp && win && S.op < OPS.length - 1 && !RI.replay)
+  else if (camp && win && !lastOp() && !RI.replay)
     a += `<button class="go" data-act="next">Neste operasjon</button><button class="ghost" data-act="retry">Spill igjen</button>`;
   else
     a += `<button class="${win ? 'ghost' : 'go'}" data-act="retry">${S.op === FREE ? 'Ny fri kamp' : win ? 'Spill igjen' : 'Juster og prøv igjen'}</button>`;
   if (RI.mode === 'daily' && !RI.practice && !RI.replay)
     a += `<button class="ghost" data-act="share">${navigator.share ? 'Del resultatet' : 'Kopier resultatet'}</button>`;
-  if (camp && win && S.op === OPS.length - 1 && !RI.replay)
-    a += `<p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Kampanjen er vunnet. Prøv fremstøt.</p>`;
+  if (camp && win && lastOp() && !RI.replay)
+    a += isC2(S.op)
+      ? `<p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Krigen er vunnet. Prøv fremstøt eller dagens oppdrag.</p>`
+      : `<button class="go" data-act="op" data-i="${C2}">Til kampanje 2</button><p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Kampanjen er vunnet. «Motoffensiven» er åpen.</p>`;
   return a;
 }
 

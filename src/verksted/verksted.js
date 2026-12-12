@@ -18,7 +18,7 @@ import { audioInit, sfx } from '../grensesnitt/lyd.js';
 import { toast } from '../grensesnitt/varsler.js';
 import { fstats } from '../kamp/simulering.js';
 import { WX } from '../kamp/vaer.js';
-import { curWx, partLvl, unlockTxt } from '../kampanje/kampanje.js';
+import { curWx, isC2, partLvl, unlockTxt } from '../kampanje/kampanje.js';
 import { tut } from '../kampanje/skole.js';
 import { HIST, S, snap } from '../lagring/lagring.js';
 import {
@@ -29,9 +29,14 @@ import {
   defOrder,
   lockedIn,
   missing,
+  isSub,
   needLvl,
   MOD,
-  SLOTS,
+  nSlots,
+  ORDERS,
+  part,
+  partsFor,
+  SUB_ADD,
   stats,
 } from './deler.js';
 
@@ -235,9 +240,10 @@ function chgMark() {
 }
 export function equip(c, k) {
   const d = S.designs[S.sel];
-  if (!d || !MOD[c] || !MOD[c][k] || d.m[c] === k) return false;
+  if (!d || !part(c, k) || d.m[c] === k) return false;
+  if (!partsFor(c, isSub(d.m)).includes(k)) return false;
   if (needLvl(c, k) > partLvl()) {
-    toast(MOD[c][k].n + ' er ikke låst opp ennå', unlockTxt(needLvl(c, k)) + '.');
+    toast(part(c, k).n + ' er ikke låst opp ennå', unlockTxt(needLvl(c, k)) + '.');
     return false;
   }
   tut('design');
@@ -247,7 +253,7 @@ export function equip(c, k) {
   d.m[c] = k;
   if (c === 'weapon') d.order = defOrder(k);
   // På et tomt skrog går delevelgeren videre til neste del som mangler.
-  if (!MOD[c][was]) {
+  if (!part(c, was)) {
     const mi = missing(d.m);
     if (mi.length) TRAYCAT = mi[0];
   }
@@ -258,7 +264,7 @@ export function equip(c, k) {
       const n = had - a.length;
       d.m.add = a;
       toast(
-        MOD.frame[k].n + ' skrog har ' + SLOTS[k] + ' festepunkter',
+        part('frame', k).n + ' har ' + nSlots(k) + ' festepunkter',
         n === 1 ? 'Én tilleggsdel ble tatt av.' : n + ' tilleggsdeler ble tatt av.',
       );
     }
@@ -271,11 +277,41 @@ export function equip(c, k) {
   changed();
   return true;
 }
+/** Bytter mellom luftdrone og undervannsdrone. Delene tas av, men panser og
+    navn beholdes, og «Angre» henter det gamle designet tilbake. */
+export function setDomain(v) {
+  const d = S.designs[S.sel];
+  if (!d || (v === 'sea') === isSub(d.m)) return;
+  snap();
+  chgMark();
+  d.m = {
+    frame: v === 'sea' ? 'ubl' : 'lite',
+    motor: null,
+    sensor: null,
+    link: null,
+    armor: d.m.armor || 'none',
+    weapon: null,
+  };
+  d.order = 'attack';
+  TRAYCAT = 'motor';
+  toast(
+    v === 'sea' ? 'Undervannsdrone' : 'Luftdrone',
+    v === 'sea'
+      ? 'Går bare i havet. Luftvern ser den ikke, men ubåtvern og sonar gjør.'
+      : 'Delene ble tatt av. Trykk «Angre» for å få dem tilbake.',
+  );
+  snd();
+  changed();
+}
 export function addOn(k) {
   const d = S.designs[S.sel],
     a = addsOf(d.m),
-    n = SLOTS[d.m.frame];
+    n = nSlots(d.m.frame);
   if (!ADD[k]) return false;
+  if (isSub(d.m) && !SUB_ADD.includes(k)) {
+    toast('Passer ikke under vann', ADD[k].n + ' kan ikke monteres på en undervannsdrone.');
+    return false;
+  }
   if (needLvl('add', k) > partLvl()) {
     toast(ADD[k].n + ' er ikke låst opp ennå', unlockTxt(needLvl('add', k)) + '.');
     return false;
@@ -341,7 +377,7 @@ export function showTarget(cat, k) {
   if (cat === 'add') {
     const a = addsOf(d.m);
     pos = nextAddPos(d.m, k);
-    if (a.length >= SLOTS[d.m.frame]) label = 'Alle festepunkter er i bruk';
+    if (a.length >= nSlots(d.m.frame)) label = 'Alle festepunkter er i bruk';
     else if (!pos) label = 'Høyst to av hver';
     else label = 'Slipp for å montere ' + (ADD[k] ? ADD[k].n.toLowerCase() : 'tillegget');
   } else {
@@ -370,9 +406,10 @@ export const role = (m) => {
     mi = missing(m);
   if (mi.length) return 'Uferdig · mangler ' + mi.map((c) => CATN[c].toLowerCase()).join(', ');
   return (
-    MOD.weapon[m.weapon].n +
+    (isSub(m) ? 'Undervann · ' : '') +
+    part('weapon', m.weapon).n +
     ' · ' +
-    MOD.link[m.link].n.toLowerCase() +
+    part('link', m.link).n.toLowerCase() +
     (a ? ' · ' + a + ' tillegg' : '')
   );
 };
@@ -466,7 +503,8 @@ export function renderEditor() {
   const d = S.designs[S.sel],
     st = stats(d.m),
     ads = addsOf(d.m),
-    nsl = SLOTS[d.m.frame];
+    nsl = nSlots(d.m.frame),
+    sub = isSub(d.m);
   const cd = S.cmp >= 0 && S.cmp < S.designs.length && S.cmp !== S.sel ? S.designs[S.cmp] : null,
     cs = cd ? stats(cd.m) : null;
   const dl = (a, b, unit, inv, pct) => {
@@ -500,7 +538,7 @@ export function renderEditor() {
  <div class="build"><div class="bl">`;
   const fd = Math.max(2.4, Math.min(9, 320 / Math.max(1, st.speed))).toFixed(1);
   h += `<div class="stage${FLY ? ' fly' : ''}" id="stage" style="--fd:${fd}s"><div class="mat" aria-hidden="true"></div><div class="dr" id="stdr">${droneSVG(d.m, 'var(--blue)', true, true)}</div><div class="tring" id="tring" hidden></div><div class="slotlbl" id="slotlbl" hidden></div>
-  ${FLY ? `<span class="flyinfo">Fart ${st.speed} · flytid ${st.end} s</span>` : ''}<span class="tag">${MOD.frame[d.m.frame].n} skrog · festepunkter ${ads.length} av ${nsl}</span><button class="ghost sm flybtn" data-act="fly" aria-pressed="${FLY}">${FLY ? 'Land' : 'Prøvefly'}</button></div>
+  ${FLY ? `<span class="flyinfo">Fart ${st.speed} · ${sub ? 'gangtid' : 'flytid'} ${st.end} s</span>` : ''}<span class="tag">${part('frame', d.m.frame).n}${sub ? '' : ' skrog'} · festepunkter ${ads.length} av ${nsl}</span><button class="ghost sm flybtn" data-act="fly" aria-pressed="${FLY}">${FLY ? (sub ? 'Stopp' : 'Land') : sub ? 'Prøvekjør' : 'Prøvefly'}</button></div>
   <div class="price"><span><b>${fmt(st.cost)}</b> kr${dl(st.cost, cs ? cs.cost : 0, '', true)}${fl('cost', st.cost, false, true)}</span><span><b>${st.time}</b> t${dl(st.time, cs ? cs.time : 0, '', true)}${fl('time', st.time, false, true)}</span><span><b>${st.chips}</b> brikker${dl(st.chips, cs ? cs.chips : 0, '', true)}${fl('chips', st.chips, false, true)}</span></div>`;
   const bars = [
     ['Fart', 'speed', 165, ''],
@@ -524,11 +562,15 @@ export function renderEditor() {
       ? `<p class="muted" style="margin:4px 0 0;font-size:12px">Oransje strek viser ${esc(cd.name)}.</p>`
       : '') +
     `</div></div><div class="br">`;
+  // På havkart (kampanje 2) kan dronen bygges for lufta eller for under vann.
+  if (isC2(S.op) || sub)
+    h += `<div class="domain" role="group" aria-label="Hvor dronen skal gå"><button data-act="domain" data-v="air" aria-pressed="${!sub}">Luft</button><button data-act="domain" data-v="sea" aria-pressed="${sub}">Undervann</button></div>`;
   h += `<div class="tray"><div class="trtabs" role="tablist" aria-label="Deler">${TCATS.map(([c, l]) => `<button role="tab" data-act="tcat" data-c="${c}" aria-selected="${c === tc}">${l}${c === 'add' ? ` <small>${ads.length}/${nsl}</small>` : ''}</button>`).join('')}</div><div class="parts">`;
   const lvl = partLvl();
   if (tc === 'add') {
     const full = ads.length >= nsl;
     h += Object.keys(ADD)
+      .filter((k) => !sub || SUB_ADD.includes(k))
       .map((k) => {
         const A = ADD[k],
           n = ads.filter((x) => x === k).length,
@@ -538,7 +580,7 @@ export function renderEditor() {
       })
       .join('');
   } else {
-    const M = MOD[tc];
+    const M = Object.fromEntries(partsFor(tc, sub).map((k) => [k, part(tc, k)]));
     h += Object.keys(M)
       .map((k) => {
         const on = d.m[tc] === k,
@@ -547,7 +589,7 @@ export function renderEditor() {
       })
       .join('');
   }
-  h += `</div><p class="trdesc">${tc === 'add' ? `Festepunkter: ${ads.length} av ${nsl} i bruk. Hver tilleggsdel har sin egen plass på dronen, og samme del kan monteres høyst to ganger. ${ads.length ? 'Trykk på en montert del på dronen for å ta den av.' : ''}` : MOD[tc][d.m[tc]] ? esc(MOD[tc][d.m[tc]].d) : 'Ingenting montert ennå. Velg en del.'}</p><p class="trhelp">${TOUCH ? 'Dra en del opp på dronen, eller trykk på den.' : 'Dra en del over på dronen, eller klikk på den.'} Trykk på dronen for å velge del.</p></div>`;
+  h += `</div><p class="trdesc">${tc === 'add' ? `Festepunkter: ${ads.length} av ${nsl} i bruk. Hver tilleggsdel har sin egen plass på dronen, og samme del kan monteres høyst to ganger. ${ads.length ? 'Trykk på en montert del på dronen for å ta den av.' : ''}` : part(tc, d.m[tc]) ? esc(part(tc, d.m[tc]).d) : 'Ingenting montert ennå. Velg en del.'}</p><p class="trhelp">${TOUCH ? 'Dra en del opp på dronen, eller trykk på den.' : 'Dra en del over på dronen, eller klikk på den.'} Trykk på dronen for å velge del.</p></div>`;
   h +=
     `<div class="info">` +
     synOf(d.m)
