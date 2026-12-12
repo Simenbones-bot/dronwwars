@@ -4,7 +4,7 @@
  */
 
 import { check, fleet, limits, renderFabSide, renderOrders } from '../fabrikk/fabrikk.js';
-import { DEF } from '../fabrikk/forsvar.js';
+import { ALLDEF } from '../fabrikk/forsvar.js';
 import { award, checkAch } from '../forskning/utmerkelser.js';
 import { newDecals, tseed } from '../grafikk/kart.js';
 import { frameQ, resetQ } from '../grafikk/kvalitet.js';
@@ -443,7 +443,7 @@ export function hud() {
   for (const u of B.u) {
     if (!u.alive) continue;
     if (u.kind === 'drone') v[u.side] += u.st.cost;
-    else if (u.kind === 'def') v[u.side] += DEF[u.type].c;
+    else if (u.kind === 'def') v[u.side] += ALLDEF[u.type].c;
   }
   for (let k = 0; k < 2; k++)
     for (const di of B.q[k].concat(B.rq[k])) v[k] += B.st[k].designs[di].cost;

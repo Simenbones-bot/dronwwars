@@ -3,7 +3,7 @@
  * reglene for dagens oppdrag og generatoren for dagens oppdrag. Ren logikk.
  */
 
-import { DEF } from '../fabrikk/forsvar.js';
+import { ALLDEF, DEF } from '../fabrikk/forsvar.js';
 import { rng } from '../kamp/simulering.js';
 import { defOrder, stats } from '../verksted/deler.js';
 
@@ -180,180 +180,147 @@ export const OPS = [
     intel: ['Fienden kombinerer sverm, eliter og luftvern.', 'De har også tilpasset seg deg.'],
   },
 ];
-/* Kampanje 2, «Motoffensiven». Låses opp når kampanje 1 er vunnet. Fienden har
-   alle deler og bruker dem sammen, så hver operasjon krever et svar på flere ting
-   samtidig. Indeksene i S.op ligger etter dagens oppdrag (se C2 i kampanje.js). */
+/* Kampanje 2, «Motoffensiven», går langs kysten. Kartet er større og har hav,
+   og begge sider kan bygge undervannsdroner (se SEA i deler.js). Låses opp når
+   kampanje 1 er vunnet. Indeksene i S.op ligger etter dagens oppdrag (se C2 i
+   kampanje.js). */
+export const SEAMAP = { w: 1500, h: 700, sea: 1 };
+const AAL = (n) => D('Ål', 'ubl', 'prop', 'psonar', 'akust', 'none', 'kami', n);
+const HAI = (n) => D('Hai', 'ubl', 'vjet', 'sonar', 'akust', 'light', 'torp', n);
 export const OPS2 = [
   {
     n: 'Brohodet',
-    ai: {
-      kind: 'aggr',
-      n: 2,
-    },
+    map: SEAMAP,
+    ai: { kind: 'aggr', n: 2 },
     wx: 'klar',
     budget: 1800,
-    hours: 52,
+    hours: 54,
     chips: 8,
-    brief: 'Vi går i land på kysten. Fienden har lært av jammingen din og styrer med fiber.',
+    brief: 'Vi går i land på kysten. For første gang møter vi fienden både i lufta og under vann.',
     intel: [
-      'Kamikazedronene deres går på fiber. Jamming biter ikke på dem.',
-      'Noen kanondroner med termisk kamera dekker stranden.',
+      'Små undervannsdroner går etter havnen din. Luftvern ser dem ikke.',
+      'I lufta kommer kamikazedroner på fiber, så jamming biter ikke.',
     ],
     enemy: {
       designs: [
-        D('Snøre', 'lite', 'std', 'cam', 'fiber', 'none', 'kami', 16),
-        D('Vepsebol', 'mid', 'std', 'th', 'radio', 'light', 'mg', 5),
+        D('Snøre', 'lite', 'std', 'cam', 'fiber', 'none', 'kami', 10),
+        D('Vepsebol', 'mid', 'std', 'th', 'radio', 'light', 'mg', 3),
+        AAL(3),
       ],
-      defs: {
-        point: 1,
-        area: 0,
-        ew: 0,
-      },
+      defs: { point: 1, area: 0, ew: 0, asw: 1 },
+    },
+  },
+  {
+    n: 'Ubåtjakt',
+    map: SEAMAP,
+    ai: { kind: 'sly', n: 2, res: 0.25 },
+    wx: 'take',
+    budget: 1900,
+    hours: 56,
+    chips: 8,
+    brief: 'Fienden satser under vann. I tåka er det sonaren som ser, ikke kameraene.',
+    intel: [
+      'Torpedodroner med aktiv sonar jakter undervannsdronene dine.',
+      'Billige undervannsdroner prøver å nå havnen din.',
+    ],
+    enemy: {
+      designs: [HAI(4), AAL(5), D('Mygg', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 8)],
+      defs: { point: 0, area: 0, ew: 0, asw: 1 },
     },
   },
   {
     n: 'Bombeløypa',
-    ai: {
-      kind: 'sly',
-      n: 2,
-      res: 0.25,
-    },
+    map: SEAMAP,
+    ai: { kind: 'sly', n: 2, res: 0.25 },
     wx: 'natt',
-    budget: 1900,
-    hours: 54,
-    chips: 8,
-    brief: 'Om natten flyr fiendens bombedroner lavt over jordene mot forsvaret vårt.',
-    intel: [
-      'Tunge bombedroner går etter bakkeforsvaret ditt først.',
-      'Avskjærere eskorterer bombeflyene.',
-    ],
-    enemy: {
-      designs: [
-        D('Tordivel', 'mid', 'pow', 'th', 'fiber', 'light', 'bomb', 5),
-        D('Ørn', 'mid', 'std', 'th', 'radio', 'none', 'intc', 3),
-        D('Mygg', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 10),
-      ],
-      defs: {
-        point: 0,
-        area: 1,
-        ew: 0,
-      },
-    },
-  },
-  {
-    n: 'Radarkjeden',
-    ai: {
-      kind: 'def',
-      n: 2,
-    },
-    wx: 'take',
     budget: 2000,
-    hours: 56,
-    chips: 10,
-    brief: 'I fjellene ser fiendens radar gjennom tåka. Kameraer er nesten blinde her.',
+    hours: 58,
+    chips: 9,
+    brief: 'Om natten flyr fiendens bombedroner lavt over vannet mot forsvaret vårt.',
     intel: [
-      'Selvstyrte jaktdroner med radar ser deg før du ser dem.',
-      'En speiderdrone leder dem mot målene.',
+      'Tunge bombedroner går etter bakkeforsvaret ditt først, også ubåtvernet.',
+      'Avskjærere eskorterer bombeflyene, og undervannsdroner følger etter.',
     ],
     enemy: {
       designs: [
-        D('Kraken', 'heavy', 'pow', 'radar', 'auto', 'heavy', 'mg', 4),
-        D('Falkøye', 'mid', 'std', 'radar', 'auto', 'light', 'scout', 1),
-        D('Stikk', 'lite', 'std', 'cam', 'auto', 'none', 'kami', 7),
+        D('Tordivel', 'mid', 'pow', 'th', 'fiber', 'light', 'bomb', 4),
+        D('Ørn', 'mid', 'std', 'th', 'radio', 'none', 'intc', 3),
+        AAL(4),
       ],
-      defs: {
-        point: 1,
-        area: 0,
-        ew: 0,
-      },
+      defs: { point: 0, area: 1, ew: 0, asw: 1 },
     },
   },
   {
-    n: 'Bykjernen',
-    ai: {
-      kind: 'def',
-      n: 3,
-    },
+    n: 'Havnebyen',
+    map: SEAMAP,
+    ai: { kind: 'def', n: 3 },
     wx: 'natt',
     budget: 2100,
-    hours: 58,
+    hours: 60,
     chips: 10,
-    brief: 'Fienden har gjort sentrum til et fort, med luftvern på takene.',
+    brief: 'Fienden har gjort havnebyen til et fort, med luftvern på takene og ubåtvern i havna.',
     intel: [
-      'To punktforsvar og ett områdeluftvern er bekreftet.',
-      'Pansrede kanondroner holder seg nær basen.',
+      'To punktforsvar og ubåtvern i havna er bekreftet.',
+      'Pansrede kanondroner og torpedodroner holder seg nær basen.',
     ],
     enemy: {
       designs: [
-        D('Hammer', 'mid', 'std', 'th', 'radio', 'heavy', 'mg', 4, 'hunt'),
+        D('Hammer', 'mid', 'std', 'th', 'radio', 'heavy', 'mg', 3, 'hunt'),
         D('Ørn', 'mid', 'std', 'th', 'radio', 'none', 'intc', 2),
+        HAI(2),
       ],
-      defs: {
-        point: 2,
-        area: 1,
-        ew: 0,
-      },
+      defs: { point: 2, area: 0, ew: 0, asw: 1 },
     },
   },
   {
     n: 'Stormfloden',
-    ai: {
-      kind: 'aggr',
-      n: 3,
-    },
+    map: SEAMAP,
+    ai: { kind: 'aggr', n: 3 },
     wx: 'storm',
     budget: 2200,
-    hours: 60,
+    hours: 62,
     chips: 10,
-    brief: 'Fienden angriper i full storm med alt de har, før vi rekker å grave oss ned.',
+    brief: 'Fienden angriper i full storm, i lufta og under vann, før vi rekker å grave oss ned.',
     intel: [
       'Store svermer av kamikazedroner, både på radio og fiber.',
-      'Jammere følger svermen for å slå ut styringen din.',
+      'Stormen gjør ingenting med dronene under vann.',
     ],
     enemy: {
       designs: [
-        D('Mygg', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 16),
-        D('Snøre', 'lite', 'std', 'cam', 'fiber', 'none', 'kami', 9),
-        D('Gauk', 'mid', 'std', 'th', 'auto', 'light', 'jam', 2),
+        D('Mygg', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 14),
+        D('Snøre', 'lite', 'std', 'cam', 'fiber', 'none', 'kami', 7),
+        AAL(4),
+        HAI(2),
       ],
-      defs: {
-        point: 0,
-        area: 0,
-        ew: 1,
-      },
+      defs: { point: 0, area: 0, ew: 1, asw: 1 },
     },
   },
   {
     n: 'Ekkoet',
-    ai: {
-      kind: 'mirror',
-      n: 3,
-    },
+    map: SEAMAP,
+    ai: { kind: 'mirror', n: 3 },
     wx: 'take',
     budget: 2200,
-    hours: 60,
+    hours: 62,
     chips: 10,
     adaptive: true,
-    brief: 'General Speil er tilbake, og denne gangen har han hele arsenalet.',
+    brief: 'General Speil er tilbake, og denne gangen har han både fly og ubåter.',
     intel: [
-      'Fienden tilpasser seg det du brukte sist.',
+      'Fienden tilpasser seg det du brukte sist, også under vann.',
       'Han går etter det dyreste utstyret ditt først.',
     ],
   },
   {
     n: 'Hovedkvarteret',
-    ai: {
-      kind: 'sly',
-      n: 3,
-      res: 0.3,
-    },
+    map: SEAMAP,
+    ai: { kind: 'sly', n: 3, res: 0.3 },
     wx: 'storm',
     budget: 2400,
-    hours: 64,
+    hours: 66,
     chips: 11,
     adaptive: true,
     final: true,
-    brief: 'Fiendens hovedkvarter. Vinner vi her, er krigen over.',
+    brief: 'Fiendens hovedkvarter ved havet. Vinner vi her, er krigen over.',
     intel: [
       'Alt fienden har lært i begge kampanjene, samlet på én slagmark.',
       'De har tilpasset seg deg, og holder igjen en reserve.',
@@ -426,9 +393,9 @@ export function counter(prev, op) {
   };
   const def = (k, q) => {
     for (let i = 0; i < q; i++)
-      if (bud - DEF[k].c >= core) {
-        F.defs[k]++;
-        bud -= DEF[k].c;
+      if (bud - ALLDEF[k].c >= core) {
+        F.defs[k] = (F.defs[k] || 0) + 1;
+        bud -= ALLDEF[k].c;
       }
   };
   if (n && radio / n > 0.45) {
@@ -465,6 +432,19 @@ export function counter(prev, op) {
     why.push(
       'Du hadde mange avskjærere, så fienden kommer med flere billige mål enn du har missiler.',
     );
+  }
+  if (op.map && op.map.sea) {
+    // Havkart: fienden bruker også undervannsdroner, og svarer på dine.
+    let subs = 0;
+    P.designs.forEach((d) => {
+      if (stats(d.m).sub) subs += d.count;
+    });
+    if (subs >= 3) {
+      def('asw', 1);
+      spec(HAI(3));
+      why.push('Du brukte undervannsdroner, så fienden har ubåtvern og torpedodroner.');
+    }
+    spec(AAL(4));
   }
   if (!why.length) why.push('Fienden har bygget en balansert styrke.');
   if (op.final) {

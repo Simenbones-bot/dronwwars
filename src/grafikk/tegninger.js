@@ -2,13 +2,13 @@
  * SVG-tegninger av droner, deler og bakkeforsvar til verksted, fabrikk og rapport.
  */
 
-import { ADD, addsOf, MOD, SLOTS } from '../verksted/deler.js';
+import { ADD, addsOf, isSub, MOD, nSlots, part } from '../verksted/deler.js';
 
 const A4 = [1, 3, 5, 7].map((i) => (i * Math.PI) / 4);
 const A6 = [0, 1, 2, 3, 4, 5].map((i) => -Math.PI / 2 + Math.PI / 6 + (i * Math.PI) / 3);
 export function geo(m) {
   const heavy = m.frame === 'heavy',
-    sz = MOD.frame[m.frame].sz;
+    sz = (part('frame', m.frame) || MOD.frame.lite).sz;
   return {
     heavy,
     arms: heavy ? A6 : A4,
@@ -62,7 +62,7 @@ function bodySVG(m, r, fill, extra) {
 function dims(m) {
   const G = geo(m),
     // Tunge droner skaleres ned så de får plass i tegningen.
-    k = Math.min(7.2, 50 / (G.arm + 2.5 * MOD.frame[m.frame].sz * (G.heavy ? 0.82 : 1))),
+    k = Math.min(7.2, 50 / (G.arm + 2.5 * part('frame', m.frame).sz * (G.heavy ? 0.82 : 1))),
     br = G.br * k;
   return { G, br, arm: G.arm * k, rr: G.rr * k, ...bodyDim(m, br) };
 }
@@ -115,6 +115,13 @@ function addXY(m, k, j, nb) {
 const nOf = (a, k) => a.filter((x) => x === k).length;
 /* Plassen til hver montert tilleggsdel, i samme rekkefølge som addsOf(m). */
 export function addSpots(m) {
+  if (isSub(m)) {
+    const cnt = {};
+    return addsOf(m).map((k, i) => {
+      const j = (cnt[k] = (cnt[k] || 0) + 1) - 1;
+      return [...SUBSPOT(m)[i], k, j];
+    });
+  }
   const ads = addsOf(m),
     nb = nOf(ads, 'bat'),
     cnt = {};
@@ -126,8 +133,9 @@ export function addSpots(m) {
 /* Hvor en ny tilleggsdel av typen k ville havnet, eller null om den ikke får plass. */
 export function nextAddPos(m, k) {
   const ads = addsOf(m);
-  if (ads.length >= (SLOTS[m.frame] || 0)) return null;
+  if (ads.length >= nSlots(m.frame)) return null;
   if (!ADD[k]) return [0, 0];
+  if (isSub(m)) return nOf(ads, k) >= 2 ? null : SUBSPOT(m)[ads.length];
   const j = nOf(ads, k);
   if (j >= 2) return null;
   return addXY(m, k, j, nOf(ads, 'bat') + (k === 'bat' ? 1 : 0));
@@ -158,8 +166,9 @@ export function partIcon(c, k) {
   const I = 'var(--ink)',
     Bl = 'var(--blue)',
     Wm = 'var(--warm)';
-  let g = '';
-  if (c === 'frame')
+  let g = subIcon(c, k, I, Bl, Wm);
+  if (g);
+  else if (c === 'frame')
     g =
       [45, 135, 225, 315]
         .map((a) => {
@@ -227,6 +236,19 @@ export function partIcon(c, k) {
   return `<svg viewBox="-12 -12 24 24" aria-hidden="true">${g}</svg>`;
 }
 export function slotPos(m, c) {
+  if (isSub(m)) {
+    const { hw, hl } = subDim(m);
+    return (
+      {
+        frame: [0, 0],
+        motor: [0, hl + 5],
+        sensor: [0, -hl * 0.78],
+        link: [0, hl * 0.5],
+        armor: [hw + 4, -10],
+        weapon: [0, -hl - 6],
+      }[c] || [0, 0]
+    );
+  }
   const D = dims(m);
   if (c === 'add') return [0, 0];
   if (c === 'motor') {
@@ -264,6 +286,7 @@ function blades(x, y, L, w, a0) {
 }
 const DASH = 'fill="none" stroke="var(--mute)" stroke-width="1.2" stroke-dasharray="2.5 2"';
 export function droneSVG(m, col, anim, edit) {
+  if (isSub(m)) return subSVG(m, col, anim, edit);
   const D = dims(m),
     G = D.G,
     { arm, rr, br, hw, hl } = D,
@@ -443,6 +466,25 @@ export function defSVG(k) {
       ]
         .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="${I}"/>`)
         .join('');
+  else if (k === 'asw')
+    // Sonarbøye i vannet med dypvannsbomber
+    return `<svg viewBox="-56 -56 112 112" aria-hidden="true"><circle r="40" fill="var(--river)"/>${[
+      30, 22,
+    ]
+      .map(
+        (r) =>
+          `<circle r="${r}" fill="none" stroke="var(--panel)" stroke-width="2" stroke-opacity=".7"/>`,
+      )
+      .join(
+        '',
+      )}<circle r="14" fill="var(--blue)" stroke="${I}" stroke-width="3"/><circle r="5" fill="var(--warm)" stroke="${I}" stroke-width="2"/>${[
+      -1, 1,
+    ]
+      .map(
+        (sd) =>
+          `<rect x="${sd * 24 - 5}" y="-8" width="10" height="16" rx="5" fill="var(--carbon)" stroke="${I}" stroke-width="2"/>`,
+      )
+      .join('')}</svg>`;
   else
     g =
       [0, 2.09, 4.19]
@@ -459,4 +501,119 @@ export function defSVG(k) {
         )
         .join('');
   return `<svg viewBox="-56 -56 112 112" aria-hidden="true">${b}${g}</svg>`;
+}
+
+/* ---- Undervannsdroner (kampanje 2) ---- */
+/* Halv bredde og halv lengde på ubåtskroget i verkstedets 112 × 112. */
+function subDim(m) {
+  return m.frame === 'ubt' ? { hw: 13, hl: 42 } : { hw: 10, hl: 36 };
+}
+/* Plassene til tilleggsdeler på et ubåtskrog: parvis langs sidene. */
+function SUBSPOT(m) {
+  const { hw } = subDim(m);
+  return [
+    [-hw - 6, -8],
+    [hw + 6, -8],
+    [-hw - 6, 14],
+  ];
+}
+function subIcon(c, k, I, Bl, Wm) {
+  if (c === 'frame' && (k === 'ubl' || k === 'ubt')) {
+    const w = k === 'ubt' ? 5 : 3.8;
+    return `<ellipse rx="${w}" ry="10.5" fill="var(--carbon)" stroke="${I}" stroke-width="1"/><ellipse cy="-1" rx="${w * 0.55}" ry="5.5" fill="${Bl}"/><rect x="-1.6" y="-4" width="3.2" height="4" fill="${I}"/>`;
+  }
+  if (c === 'motor' && k === 'prop')
+    return `<circle r="2" fill="${I}"/><path d="M0 0 C 3 -6, 7 -6, 7 -2 Z M0 0 C -3 6, -7 6, -7 2 Z M0 0 C 6 3, 6 7, 2 7 Z M0 0 C -6 -3, -6 -7, -2 -7 Z" fill="${Bl}" stroke="${I}" stroke-width=".8"/>`;
+  if (c === 'motor' && k === 'vjet')
+    return `<rect x="-5" y="-9" width="10" height="13" rx="3" fill="var(--metal)" stroke="${I}" stroke-width="1.2"/><ellipse cy="5" rx="6.5" ry="3" fill="${I}"/><path d="M-3 9 q3 3 6 0" fill="none" stroke="${Bl}" stroke-width="1.4"/>`;
+  if (c === 'sensor' && (k === 'sonar' || k === 'psonar'))
+    return (
+      `<circle cy="4" r="4.2" fill="var(--panel2)" stroke="${I}" stroke-width="1.4"/>` +
+      (k === 'sonar' ? [6, 9.5] : [6])
+        .map(
+          (r) =>
+            `<path d="M${-r} ${4 - r * 0.7} A ${r} ${r} 0 0 1 ${r} ${4 - r * 0.7}" fill="none" stroke="${Bl}" stroke-width="1.5"/>`,
+        )
+        .join('')
+    );
+  if (c === 'link' && k === 'akust')
+    return `<rect x="-3" y="1" width="6" height="7" rx="1" fill="${I}"/>${[4, 7]
+      .map(
+        (r) =>
+          `<path d="M${-r} ${1 - r * 0.6} Q0 ${-r * 1.4} ${r} ${1 - r * 0.6}" fill="none" stroke="${I}" stroke-width="1.3"/>`,
+      )
+      .join('')}`;
+  if (c === 'weapon' && k === 'torp')
+    return `<rect x="-2.6" y="-9" width="5.2" height="17" rx="2.6" fill="var(--metal)" stroke="${I}" stroke-width="1.2"/><path d="M-2.6 -6 C -2.6 -10, 2.6 -10, 2.6 -6" fill="${Wm}"/><path d="M-4 9 h8" stroke="${I}" stroke-width="1.4"/>`;
+  return '';
+}
+/* Undervannsdrone i verkstedet, sett ovenfra med baugen opp. */
+function subSVG(m, col, anim, edit) {
+  const { hw, hl } = subDim(m),
+    I = 'var(--ink)',
+    spots = addSpots(m);
+  const hull = (rw, rl, fill, extra) =>
+    `<ellipse rx="${f1(rw)}" ry="${f1(rl)}" fill="${fill}"${extra || ''}/>`;
+  let g = '';
+  // Vannflate og skygge
+  g += `<ellipse cx="4" cy="6" rx="${f1(hw * 1.2)}" ry="${f1(hl * 1.05)}" fill="var(--shadow)"/>`;
+  // Torpedorør langs sidene
+  if (m.weapon === 'torp')
+    [-1, 1].forEach((sd) => {
+      const x = sd * (hw + 3.5);
+      g += `<rect x="${f1(x - 2.6)}" y="${f1(-hl * 0.7)}" width="5.2" height="${f1(hl * 0.95)}" rx="2.6" fill="var(--metal)" stroke="${I}" stroke-width="1"/><path d="M${f1(x - 2.6)} ${f1(-hl * 0.55)} C ${f1(x - 2.6)} ${f1(-hl * 0.78)}, ${f1(x + 2.6)} ${f1(-hl * 0.78)}, ${f1(x + 2.6)} ${f1(-hl * 0.55)}z" fill="var(--warm)" stroke="${I}" stroke-width=".9"/>`;
+    });
+  // Panser rundt skroget
+  if (m.armor === 'light' || m.armor === 'heavy')
+    g += hull(
+      hw + (m.armor === 'heavy' ? 4.5 : 2.5),
+      hl + (m.armor === 'heavy' ? 4.5 : 2.5),
+      'var(--olive)',
+      ` stroke="${I}" stroke-width="1.1"`,
+    );
+  // Skroget, dekket i lagfargen og tårnet
+  g += hull(hw, hl, 'var(--carbon)', ` stroke="${I}" stroke-width="1.2"`);
+  g += hull(hw * 0.62, hl * 0.72, col);
+  g += `<rect x="${f1(-hw * 0.45)}" y="${f1(-hl * 0.32)}" width="${f1(hw * 0.9)}" height="${f1(hl * 0.36)}" rx="${f1(hw * 0.4)}" fill="var(--carbon)" stroke="${I}" stroke-width="1"/>`;
+  g += `<line x1="${f1(-hw * 1.1)}" y1="${f1(-hl * 0.15)}" x2="${f1(hw * 1.1)}" y2="${f1(-hl * 0.15)}" stroke="${I}" stroke-width="2.2" stroke-linecap="round"/>`;
+  // Ror bak
+  g += `<path d="M${f1(-hw * 0.9)} ${f1(hl * 0.86)} h${f1(hw * 1.8)} M0 ${f1(hl * 0.7)} v${f1(hl * 0.3)}" stroke="${I}" stroke-width="2" stroke-linecap="round"/>`;
+  // Motor bak: propell eller vannjet
+  const my = hl + 5;
+  if (m.motor === 'prop')
+    g += `<g class="${anim ? 'rot' : ''}"><path d="${blades(0, my, 7, 2.2, 0.4)}" fill="${I}" fill-opacity=".8"/><path d="${blades(0, my, 7, 2.2, 1.97)}" fill="${I}" fill-opacity=".8"/></g><circle cy="${f1(my)}" r="1.8" fill="var(--metal)" stroke="${I}" stroke-width=".8"/>`;
+  else if (m.motor === 'vjet')
+    g += `<rect x="-5" y="${f1(hl - 4)}" width="10" height="10" rx="3" fill="var(--metal)" stroke="${I}" stroke-width="1.1"/><ellipse cy="${f1(my + 2)}" rx="5" ry="2.2" fill="${I}"/>`;
+  else if (edit) g += `<circle cy="${f1(my)}" r="6" ${DASH}/>`;
+  // Sensor i baugen
+  const sy = -hl * 0.78;
+  if (m.sensor === 'sonar' || m.sensor === 'psonar') {
+    g += `<circle cy="${f1(sy)}" r="${m.sensor === 'sonar' ? 4.6 : 3.4}" fill="var(--panel2)" stroke="${I}" stroke-width="1.1"/>`;
+    if (m.sensor === 'sonar')
+      g += [9, 14]
+        .map(
+          (r) =>
+            `<path d="M${-r * 0.8} ${f1(sy - r * 0.6)} A ${r} ${r} 0 0 1 ${r * 0.8} ${f1(sy - r * 0.6)}" fill="none" stroke="var(--blue)" stroke-width="1.2" stroke-opacity=".6"/>`,
+        )
+        .join('');
+  } else if (edit) g += `<circle cy="${f1(sy)}" r="4.2" ${DASH}/>`;
+  // Styring på ryggen bak tårnet
+  const ly = hl * 0.5;
+  if (m.link === 'akust')
+    g += `<rect x="-2.6" y="${f1(ly - 2.5)}" width="5.2" height="5" rx="1" fill="${I}"/><path d="M-5 ${f1(ly + 4)} q5 4 10 0" fill="none" stroke="var(--panel)" stroke-width="1.1"/>`;
+  else if (m.link === 'auto')
+    g += `<rect x="-3.8" y="${f1(ly - 3)}" width="7.6" height="6" rx="1" fill="var(--panel)" stroke="${I}" stroke-width="1.2"/><rect x="-1.5" y="${f1(ly - 1.5)}" width="3" height="3" fill="${I}"/>`;
+  else if (edit) g += `<circle cy="${f1(ly)}" r="4.2" ${DASH}/>`;
+  // Stridshode i baugen for kamikaze
+  if (m.weapon === 'kami')
+    g += `<path d="M${f1(-hw * 0.55)} ${f1(-hl + 3)} C ${f1(-hw * 0.5)} ${f1(-hl - 8)}, ${f1(hw * 0.5)} ${f1(-hl - 8)}, ${f1(hw * 0.55)} ${f1(-hl + 3)}z" fill="var(--warm)" stroke="${I}" stroke-width="1.1"/>`;
+  else if (!m.weapon && edit)
+    g += `<rect x="-5" y="${f1(-hl - 14)}" width="10" height="12" rx="2" ${DASH}/>`;
+  // Tilleggsdeler i side-lommer
+  spots.forEach(([x, y, k]) => {
+    g += `<g transform="translate(${f1(x)} ${f1(y)})"><rect x="-4" y="-6" width="8" height="12" rx="2" fill="var(--panel2)" stroke="${I}" stroke-width=".9"/>${addIcon(k, 0, 0, 0.55, 'var(--blue)')}</g>`;
+  });
+  if (edit)
+    g += `<g class="hs"><circle r="${f1(hw * 1.4)}" data-act="tcat" data-c="frame"><title>Skrog</title></circle><circle cy="${f1(my)}" r="7" data-act="tcat" data-c="motor"><title>Motor</title></circle><circle cy="${f1(-hl - 6)}" r="8" data-act="tcat" data-c="weapon"><title>Last</title></circle><circle cy="${f1(sy)}" r="6" data-act="tcat" data-c="sensor"><title>Sensor</title></circle><circle cy="${f1(ly)}" r="6" data-act="tcat" data-c="link"><title>Styring</title></circle>${spots.map(([x, y, k], i) => `<circle class="rm" cx="${f1(x)}" cy="${f1(y)}" r="6.5" data-act="unadd" data-i="${i}"><title>Ta av ${ADD[k].n.toLowerCase()}</title></circle>`).join('')}</g>`;
+  return `<svg viewBox="-56 -56 112 112" aria-hidden="true">${g}</svg>`;
 }

@@ -195,6 +195,123 @@ export const MOD = {
     },
   },
 };
+/* Deler for undervannsdroner (kampanje 2, hav og kyst). De ligger i en egen
+   tabell, så luftdronene og alt som går gjennom MOD er som før. Panser og
+   autonom styring deles med luftdronene. Et design er en undervannsdrone når
+   skroget er et ubåtskrog (se isSub). */
+export const SEA = {
+  frame: {
+    ubl: {
+      n: 'Lett ubåtskrog',
+      d: 'Smalt og stille skrog. Går bare i havet, og luftvern ser det ikke.',
+      hp: 24,
+      w: 2,
+      c: 40,
+      t: 1.2,
+      sz: 1,
+      ev: 0.02,
+      sub: 1,
+      slots: 2,
+    },
+    ubt: {
+      n: 'Tungt ubåtskrog',
+      d: 'Trykkskrog som tåler mye og bærer mer, men er tregt.',
+      hp: 62,
+      w: 4,
+      c: 95,
+      t: 3,
+      sz: 1.3,
+      ev: -0.04,
+      sub: 1,
+      slots: 3,
+    },
+  },
+  motor: {
+    prop: {
+      n: 'Propell',
+      d: 'Stille og sparsom. Lang gangtid, men lav fart.',
+      th: 5,
+      w: 0.8,
+      end: 170,
+      c: 15,
+      t: 0.4,
+    },
+    vjet: {
+      n: 'Vannjet',
+      d: 'Rask under vann, men bruker mye strøm.',
+      th: 9,
+      w: 1.4,
+      end: 105,
+      c: 40,
+      t: 0.8,
+    },
+  },
+  sensor: {
+    psonar: {
+      n: 'Passiv sonar',
+      d: 'Lytter etter fienden. Billig, men kort rekkevidde.',
+      rng: 110,
+      acc: 0.58,
+      w: 0.3,
+      c: 12,
+      t: 0.2,
+    },
+    sonar: {
+      n: 'Aktiv sonar',
+      d: 'Sender ut lydpulser. Ser langt og treffer bedre.',
+      rng: 160,
+      acc: 0.72,
+      w: 0.6,
+      c: 38,
+      t: 0.6,
+    },
+  },
+  link: {
+    akust: {
+      n: 'Akustisk',
+      d: 'Styres med lyd gjennom vannet. Jamming når ikke ned dit.',
+      c: 10,
+      t: 0.2,
+    },
+  },
+  weapon: {
+    torp: {
+      n: 'Torpedo',
+      d: 'To torpedoer med lang rekkevidde. Treffer undervannsdroner og fiendens havn. Går hjem når de er brukt.',
+      w: 1.4,
+      c: 45,
+      t: 0.6,
+      gr: 1,
+    },
+  },
+};
+/* Delene en undervannsdrone kan bruke i hver kategori: egne deler pluss noen
+   av luftdronenes. */
+export const SEA_SHARED = {
+  link: ['auto'],
+  armor: ['none', 'light', 'heavy'],
+  weapon: ['kami'],
+};
+/* Tilleggsdeler som passer på en undervannsdrone. */
+export const SUB_ADD = ['bat', 'plate', 'gim'];
+/** Én del, enten den er for luft (MOD) eller undervann (SEA). */
+export const part = (c, k) => (MOD[c] && MOD[c][k]) || (SEA[c] && SEA[c][k]) || null;
+/** Om designet er en undervannsdrone. */
+export const isSub = (m) => !!(m && SEA.frame[m.frame]);
+/** Delene som kan velges i en kategori for et luft- eller undervannsdesign. */
+export function partsFor(c, sub) {
+  if (!sub) return Object.keys(MOD[c]);
+  return [...(SEA_SHARED[c] || []), ...Object.keys(SEA[c] || {})];
+}
+/* Et tomt undervannsdesign: bare et lett ubåtskrog. */
+export const blankSub = () => ({
+  frame: 'ubl',
+  motor: null,
+  sensor: null,
+  link: null,
+  armor: 'none',
+  weapon: null,
+});
 export const CATS = [
   ['frame', 'Skrog'],
   ['motor', 'Motor'],
@@ -210,7 +327,7 @@ export const ORDERS = {
   support: ['Støtte', 'Følger egne droner.'],
 };
 export function defOrder(wp) {
-  return wp === 'kami' || wp === 'bomb'
+  return wp === 'kami' || wp === 'bomb' || wp === 'torp'
     ? 'attack'
     : wp === 'mg'
       ? 'hunt'
@@ -219,7 +336,7 @@ export function defOrder(wp) {
         : 'support';
 }
 export function canOrder(wp) {
-  return wp === 'kami' || wp === 'mg' || wp === 'intc';
+  return wp === 'kami' || wp === 'mg' || wp === 'intc' || wp === 'torp';
 }
 /* Deler som låses opp gjennom kampanjen. Tallet er hvor mange operasjoner som
    må være åpne (S.unlocked): 2 betyr etter seier i operasjon 1, og så videre.
@@ -249,7 +366,7 @@ export function newParts(fra, til) {
     for (const k in UNLOCK[c]) if (UNLOCK[c][k] > fra && UNLOCK[c][k] <= til) out.push([c, k]);
   return out;
 }
-export const partName = (c, k) => (c === 'add' ? ADD[k] : MOD[c][k]).n;
+export const partName = (c, k) => (c === 'add' ? ADD[k] : part(c, k)).n;
 /* Tilleggsdeler monteres på festepunkter. Antall festepunkter følger skroget. */
 export const ADD = {
   bat: {
@@ -296,6 +413,8 @@ export const ADD = {
     t: 0.2,
   },
 };
+/** Antall festepunkter for et skrog, også ubåtskrog. */
+export const nSlots = (f) => SLOTS[f] || (SEA.frame[f] && SEA.frame[f].slots) || 0;
 export const SLOTS = {
   lite: 2,
   mid: 3,
@@ -306,12 +425,12 @@ export const addsOf = (m) => {
   const c = {};
   return (Array.isArray(m.add) ? m.add : [])
     .filter((k) => ADD[k] && (c[k] = (c[k] || 0) + 1) <= 2)
-    .slice(0, SLOTS[m.frame] || 0);
+    .slice(0, nSlots(m.frame));
 };
 /* Deler som må velges før dronen kan bygges. Et nytt design starter med bare
    skroget, og disse er tomme (null) til spilleren monterer noe. */
 const NIL = { w: 0, c: 0, t: 0, hp: 0, th: 0, end: 0, rng: 0, acc: 0 };
-export const missing = (m) => CATS.map((x) => x[0]).filter((c) => !MOD[c][m[c]]);
+export const missing = (m) => CATS.map((x) => x[0]).filter((c) => !part(c, m[c]));
 export const complete = (m) => missing(m).length === 0;
 /* Et tomt design: bare et lett skrog, ingenting montert. */
 export const blankM = () => ({
@@ -323,18 +442,20 @@ export const blankM = () => ({
   weapon: null,
 });
 export function stats(m) {
-  const f = MOD.frame[m.frame] || MOD.frame.lite,
-    mo = MOD.motor[m.motor] || NIL,
-    s = MOD.sensor[m.sensor] || NIL,
-    l = MOD.link[m.link] || NIL,
-    a = MOD.armor[m.armor] || NIL,
-    w = MOD.weapon[m.weapon] || NIL;
+  const f = part('frame', m.frame) || MOD.frame.lite,
+    mo = part('motor', m.motor) || NIL,
+    s = part('sensor', m.sensor) || NIL,
+    l = part('link', m.link) || NIL,
+    a = part('armor', m.armor) || NIL,
+    w = part('weapon', m.weapon) || NIL;
   const P = [f, mo, s, l, a, w],
     ad = addsOf(m),
     na = (k) => ad.filter((x) => x === k).length;
   const weight = f.w + mo.w + s.w + a.w + w.w + ad.reduce((t, k) => t + ADD[k].w, 0);
   let speed = Math.max(12, Math.min(165, (55 * mo.th * (1 + 0.2 * na('rot'))) / weight));
   if (l.spd) speed *= l.spd;
+  // Under vann går alt saktere enn i lufta.
+  if (f.sub) speed = Math.max(12, speed * 0.75);
   const hp = f.hp + a.hp + (ADD.plate.hp || 12) * na('plate');
   const rng = Math.round(s.rng * (m.weapon === 'scout' ? 1.5 : 1) * (1 + 0.15 * na('opt')));
   const acc = Math.min(0.92, s.acc + (l.acc || 0) + 0.05 * na('gim'));
@@ -372,10 +493,11 @@ export function stats(m) {
     chips,
     weight: Math.round(weight * 10) / 10,
     sz: f.sz,
-    ...(m.weapon === 'bomb'
+    ...(m.weapon === 'bomb' || m.weapon === 'torp'
       ? {
           ammo: 2,
         }
       : {}),
+    ...(f.sub ? { sub: 1 } : {}),
   };
 }

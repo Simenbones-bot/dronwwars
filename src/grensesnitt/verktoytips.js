@@ -2,7 +2,7 @@
  * Verktøytipset som viser struktur, batteri og status når du peker på en enhet.
  */
 
-import { DEF } from '../fabrikk/forsvar.js';
+import { ALLDEF } from '../fabrikk/forsvar.js';
 import { SYN } from '../forskning/kombinasjoner.js';
 import { K, toScr, toWorld } from '../grafikk/kart.js';
 import { $, esc } from './hjelpere.js';
@@ -40,7 +40,7 @@ export function nameOf(u) {
       ? u.side
         ? 'Fiendens base'
         : 'Din base'
-      : DEF[u.type].n;
+      : ALLDEF[u.type].n;
 }
 export function renderTip() {
   const el = $('tip');

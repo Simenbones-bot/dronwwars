@@ -4,26 +4,31 @@
  * så krigsspill, testbane og reprise gir samme resultat hver gang.
  */
 
-import { DEF } from '../fabrikk/forsvar.js';
+import { ALLDEF, DEF, SEADEF } from '../fabrikk/forsvar.js';
 import { SYN } from '../forskning/kombinasjoner.js';
 import { WX } from './vaer.js';
-import { defOrder, MOD, stats } from '../verksted/deler.js';
+import { defOrder, MOD, part, stats } from '../verksted/deler.js';
 
 export const W = 1000;
 export const H = 560;
+const W0 = W,
+  H0 = H;
+/** Hvor havet begynner på et havkart med høyde h. */
+export const seaLine = (h) => Math.round(h * 0.6);
 export const MAXT = 150;
 export function fstats(m, wx, up, syn) {
   const s = stats(m),
     w = WX[wx] || WX.klar;
   up = up || {};
-  if (w.sens) {
+  if (w.sens && w.sens[m.sensor]) {
     const q = w.sens[m.sensor];
     s.rng = Math.round(s.rng * q[0]);
     s.acc = Math.max(0.2, s.acc + q[1]);
   }
-  if (w.spd) {
+  // Vær påvirker ikke farten under vann.
+  if (w.spd && w.spd[m.frame]) {
     s.speed = Math.max(10, Math.round(s.speed * w.spd[m.frame]));
-    s.ev = Math.max(0, Math.min(0.4, 0.04 + s.speed / 600 + MOD.frame[m.frame].ev));
+    s.ev = Math.max(0, Math.min(0.4, 0.04 + s.speed / 600 + part('frame', m.frame).ev));
   }
   if (w.end) s.end = Math.round(s.end * w.end);
   if (w.acc) s.acc = Math.max(0.2, s.acc + w.acc);
@@ -52,7 +57,13 @@ function reg(b, u) {
 export function battle(blue, red, seed, opt) {
   opt = opt || {};
   const R = rng(seed || 7),
-    up = opt.up || [];
+    up = opt.up || [],
+    // Havkart (kampanje 2): større kart med hav langs den ene langsiden.
+    // Vannet er alt under linjen sea. Uten map er kartet som før.
+    mp = opt.map || {},
+    W = mp.w || W0,
+    H = mp.h || H0,
+    sea = mp.sea ? seaLine(H) : 0;
   const b = {
     t: 0,
     u: [],
@@ -92,6 +103,11 @@ export function battle(blue, red, seed, opt) {
       : null,
     ait: 0,
   };
+  // Bare havkart får de nye feltene, så landkampene er helt som før.
+  if (sea) {
+    b.sea = sea;
+    b.port = [];
+  }
   [blue, red].forEach((F, side) => {
     const dir = side ? -1 : 1,
       bx = side ? W - 60 : 60;
@@ -114,7 +130,7 @@ export function battle(blue, red, seed, opt) {
         dmg: 0,
       },
     };
-    for (const k in DEF)
+    for (const k in sea ? ALLDEF : DEF)
       st.defs[k] = {
         built: F.defs[k] || 0,
         lost: 0,
@@ -122,12 +138,15 @@ export function battle(blue, red, seed, opt) {
         dmg: 0,
       };
     b.st.push(st);
-    const bh = Math.round(400 * (1 + (b.up[side].base || 0)));
+    const bh = Math.round(400 * (1 + (b.up[side].base || 0))),
+      by = sea ? sea - 95 : H / 2;
+    // Havnen ligger i vannet nedenfor basen. Undervannsdroner treffer basen der.
+    if (sea) b.port.push({ x: bx + dir * 40, y: sea + 50, side });
     const base = reg(b, {
       kind: 'base',
       side,
       x: bx,
-      y: H / 2,
+      y: by,
       hp: bh,
       maxhp: bh,
       r: 24,
@@ -153,7 +172,7 @@ export function battle(blue, red, seed, opt) {
           type: k,
           side,
           x: bx + dir * s[0],
-          y: H / 2 + s[1],
+          y: by + s[1] * (sea ? 0.7 : 1),
           hp: DEF[k].hp,
           maxhp: DEF[k].hp,
           r: 13,
@@ -162,6 +181,20 @@ export function battle(blue, red, seed, opt) {
         });
       }
     });
+    if (sea)
+      for (let i = 0; i < (F.defs.asw || 0); i++)
+        reg(b, {
+          kind: 'def',
+          type: 'asw',
+          side,
+          x: bx + dir * (120 + i * 70),
+          y: sea + 28 + (i % 2) * 40,
+          hp: SEADEF.asw.hp,
+          maxhp: SEADEF.asw.hp,
+          r: 13,
+          cd: R() * 0.5,
+          alive: true,
+        });
     const mx = Math.max(0, ...F.designs.map((d) => d.count));
     const ares = (side === 1 && b.ai && b.ai.res) || 0;
     for (let i = 0; i < mx; i++)
@@ -180,7 +213,7 @@ function nm(b, u) {
   return u.kind === 'drone'
     ? b.fleets[u.side].designs[u.di].name
     : u.kind === 'def'
-      ? DEF[u.type].n
+      ? ALLDEF[u.type].n
       : 'Basen';
 }
 function trace(b) {
@@ -188,7 +221,7 @@ function trace(b) {
   for (const u of b.u) {
     if (!u.alive) continue;
     if (u.kind === 'drone') v[u.side] += u.st.cost;
-    else if (u.kind === 'def') v[u.side] += DEF[u.type].c;
+    else if (u.kind === 'def') v[u.side] += ALLDEF[u.type].c;
   }
   for (let s = 0; s < 2; s++)
     for (const di of b.q[s].concat(b.rq[s])) v[s] += b.st[s].designs[di].cost;
@@ -216,8 +249,9 @@ function launch(b, side) {
     wp: d.m.weapon,
     link: d.m.link,
     order: d.order || defOrder(d.m.weapon),
-    x: b.base[side].x + dir * 34,
-    y: H / 2 + (R() - 0.5) * 300,
+    x: st.sub ? b.port[side].x + dir * 20 : b.base[side].x + dir * 34,
+    y: st.sub ? b.port[side].y + (R() - 0.5) * 40 : MY(b) + (R() - 0.5) * 300,
+    ...(st.sub ? { sub: 1 } : {}),
     vx: dir * st.speed * 0.6,
     vy: 0,
     hp: st.hp,
@@ -232,6 +266,8 @@ function launch(b, side) {
     ph: R() * 6.28,
   });
 }
+/** Høyden basene står på: midt på kartet, eller over kysten på havkart. */
+const MY = (b) => (b.sea ? b.sea - 95 : b.H / 2);
 const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 function evOf(b, t) {
   return t.kind === 'drone' ? (t.mk > b.t ? t.st.ev * 0.4 : t.st.ev) : 0;
@@ -307,9 +343,10 @@ function hurt(b, src, t, amt) {
 function move(b, u, tx, ty, dt, mult) {
   const dir = u.side ? -1 : 1;
   if (u.link === 'fiber') {
-    const lim = b.base[u.side].x + dir * W * MOD.link.fiber.leash;
+    const lim = b.base[u.side].x + dir * b.W * MOD.link.fiber.leash;
     if (dir > 0 ? tx > lim : tx < lim) tx = lim;
   }
+  if (u.sub) ty = Math.max(b.sea + 12, ty);
   const dx = tx - u.x,
     dy = ty - u.y,
     d = Math.hypot(dx, dy) || 1,
@@ -321,8 +358,8 @@ function move(b, u, tx, ty, dt, mult) {
   u.vy += (vy - u.vy) * k;
   u.x += u.vx * dt;
   u.y += u.vy * dt;
-  u.x = Math.max(8, Math.min(W - 8, u.x));
-  u.y = Math.max(14, Math.min(H - 14, u.y));
+  u.x = Math.max(8, Math.min(b.W - 8, u.x));
+  u.y = Math.max(u.sub ? b.sea + 12 : 14, Math.min(b.H - 14, u.y));
 }
 function stand(b, u, t, dist, dt) {
   const dx = t.x - u.x,
@@ -337,7 +374,7 @@ function stand(b, u, t, dist, dt) {
 }
 function reach(b, u, g) {
   if (u.link !== 'fiber') return true;
-  return Math.abs(g.x - b.base[u.side].x) - g.r <= W * MOD.link.fiber.leash;
+  return Math.abs(g.x - b.base[u.side].x) - g.r <= b.W * MOD.link.fiber.leash;
 }
 function nearest(list, u, pred) {
   let best = null,
@@ -413,9 +450,10 @@ function act(b, u, dt, L) {
     rg = CM.reg > b.t,
     ord = CM.chg > b.t ? (u.wp === 'intc' ? 'hunt' : 'attack') : u.order;
   let fo = CM.fo && CM.fu > b.t ? b.byId[CM.fo] : null;
-  if (fo && !fo.alive) fo = null;
+  // Luftdroner kan ikke angripe undervannsdroner.
+  if (fo && (!fo.alive || fo.sub)) fo = null;
   const rx = ob.x + dir * 170,
-    ry = H / 2 + (((u.id * 0.618) % 1) - 0.5) * 220;
+    ry = MY(b) + (((u.id * 0.618) % 1) - 0.5) * 220;
   if (u.wp === 'kami') {
     if (rg) {
       move(b, u, rx, ry, dt);
@@ -428,7 +466,7 @@ function act(b, u, dt, L) {
     if (!t && reach(b, u, eb)) t = eb;
     if (!t && u.link === 'fiber') t = nearest(foeD, u, vis);
     if (!t) {
-      move(b, u, eb.x, H / 2 + ((u.ph % 1) - 0.5) * 200, dt);
+      move(b, u, eb.x, MY(b) + ((u.ph % 1) - 0.5) * 200, dt);
       return;
     }
     move(b, u, t.x, t.y, dt);
@@ -468,8 +506,8 @@ function act(b, u, dt, L) {
       move(
         b,
         u,
-        ob.x + dir * W * MOD.link.fiber.leash * 0.92,
-        H / 2 + (((u.id * 0.618) % 1) - 0.5) * 260,
+        ob.x + dir * b.W * MOD.link.fiber.leash * 0.92,
+        MY(b) + (((u.id * 0.618) % 1) - 0.5) * 260,
         dt,
       );
       return;
@@ -498,7 +536,7 @@ function act(b, u, dt, L) {
     let t = null;
     const gp = {
       x: ob.x + dir * 240,
-      y: H / 2,
+      y: MY(b),
     };
     if (rg) {
     } else if (fo && reach(b, u, fo)) t = fo;
@@ -517,7 +555,7 @@ function act(b, u, dt, L) {
     else if (ord === 'guard') {
       u.idle = true;
       move(b, u, gp.x + Math.cos(u.ph * 3) * 30, gp.y + Math.sin(u.ph * 3) * 60, dt, 0.6);
-    } else move(b, u, eb.x, H / 2, dt);
+    } else move(b, u, eb.x, MY(b), dt);
     const mr = (u.st.mgr || 70) ** 2;
     let s = t && d2(u, t) <= mr ? t : null;
     if (!(fo && s === fo) && (!s || s.kind !== 'drone')) {
@@ -551,7 +589,7 @@ function act(b, u, dt, L) {
     }
     const gp = {
       x: ob.x + dir * 220,
-      y: H / 2,
+      y: MY(b),
     };
     let t = rg
       ? nearest(foeD, u, (e) => vis(e) && d2(u, e) <= 140 * 140)
@@ -583,12 +621,12 @@ function act(b, u, dt, L) {
     } else if (ord === 'guard') {
       u.idle = true;
       move(b, u, gp.x + Math.cos(u.ph * 2) * 40, gp.y + Math.sin(u.ph * 2) * 90, dt, 0.5);
-    } else move(b, u, W / 2 + dir * 60, H / 2 + Math.sin(u.ph * 2) * 120, dt, 0.7);
+    } else move(b, u, b.W / 2 + dir * 60, MY(b) + Math.sin(u.ph * 2) * 120, dt, 0.7);
     return;
   }
   const mates = L.dr[side].filter((e) => e.wp !== 'jam' && e.wp !== 'scout' && e.ammo > 0);
   let cx = ob.x + dir * 150,
-    cy = H / 2;
+    cy = MY(b);
   if (mates.length) {
     cx = 0;
     cy = 0;
@@ -615,7 +653,108 @@ function act(b, u, dt, L) {
     return;
   }
   if (u.wp === 'jam') move(b, u, cx - dir * 40, cy + Math.sin(u.ph) * 20, dt);
-  else move(b, u, mates.length ? cx + dir * 70 : W / 2, cy + Math.sin(u.ph * 2) * 50, dt);
+  else move(b, u, mates.length ? cx + dir * 70 : b.W / 2, cy + Math.sin(u.ph * 2) * 50, dt);
+}
+/* Undervannsdroner. De går bare i havet, ser bare andre undervannsdroner og
+   ubåtvern, og treffer fiendens base gjennom havnen. Luftdroner og luftvern
+   ser dem ikke (de ligger i L.sub, ikke i L.dr). */
+function subAct(b, u, dt, L) {
+  const R = b.R,
+    side = u.side,
+    foe = 1 - side,
+    dir = side ? -1 : 1,
+    eb = b.base[foe],
+    ep = b.port[foe],
+    op = b.port[side];
+  u.bat -= dt * (u.idle ? 0.3 : 1);
+  u.idle = false;
+  if (u.bat <= 0) {
+    u.alive = false;
+    b.st[side].designs[u.di].bat++;
+    b.st[side].designs[u.di].lost++;
+    b.ev.push({ t: b.t, k: 'bat', s: side, v: nm(b, u) });
+    return;
+  }
+  if (u.cd > 0) u.cd -= dt;
+  u.ph += dt * 0.15;
+  const vis = (e) => sees(b, u, e),
+    foeS = L.sub[foe],
+    foeA = L.defs[foe].filter((g) => g.type === 'asw'),
+    CM = b.cmd[side],
+    rg = CM.reg > b.t,
+    ord = CM.chg > b.t ? 'attack' : u.order,
+    home = { x: op.x + dir * 150, y: op.y + (((u.id * 0.618) % 1) - 0.5) * 80 };
+  let fo = CM.fo && CM.fu > b.t ? b.byId[CM.fo] : null;
+  if (fo && (!fo.alive || !(fo.sub || fo.type === 'asw' || fo.kind === 'base'))) fo = null;
+  // Basen treffes gjennom havnen: målet er havnen, skaden går til basen.
+  const portT = eb.alive ? { x: ep.x, y: ep.y, r: 18, port: 1 } : null;
+  const pick = () => {
+    if (fo) return fo.kind === 'base' ? portT : fo;
+    let t = null;
+    if (ord === 'hunt' || ord === 'guard') t = nearest(foeS, u, vis);
+    if (!t && ord !== 'guard') t = nearest(foeA, u, vis) || portT;
+    if (!t && ord === 'attack') t = nearest(foeS, u, vis);
+    return t;
+  };
+  const strike = (t, amt) => hurt(b, u, t.port ? eb : t, amt);
+  if (u.wp === 'torp' && u.ammo <= 0) {
+    move(b, u, op.x, op.y, dt);
+    if (d2(u, op) < 30 * 30) {
+      u.alive = false;
+      b.st[side].designs[u.di].ret++;
+    }
+    return;
+  }
+  if (rg) {
+    move(b, u, home.x, home.y, dt);
+    return;
+  }
+  const t = pick();
+  if (!t) {
+    if (ord === 'guard') {
+      u.idle = true;
+      move(b, u, home.x + Math.cos(u.ph * 3) * 40, home.y + Math.sin(u.ph * 3) * 30, dt, 0.6);
+    } else move(b, u, ep.x, ep.y, dt);
+    return;
+  }
+  if (u.wp === 'kami') {
+    move(b, u, t.x, t.y, dt);
+    if (d2(u, t) < (t.r + 6) ** 2) {
+      if (t.kind === 'drone') {
+        if (u.cd <= 0) {
+          if (R() < (u.st.acc + 0.05) * (1 - evOf(b, t))) {
+            strike(t, 55);
+            boom(b, u);
+          } else u.cd = 0.8;
+        }
+      } else {
+        if (R() < Math.min(0.95, u.st.acc + 0.3)) strike(t, t.port ? 45 : 55);
+        boom(b, u, 1);
+      }
+    }
+    return;
+  }
+  // Torpedo: holder avstand og skyter på langt hold.
+  stand(b, u, t, 105, dt);
+  if (u.cd <= 0 && d2(u, t) <= 130 * 130) {
+    u.cd = 2.4;
+    u.ammo--;
+    const hit =
+      t.kind === 'drone'
+        ? R() < Math.min(0.95, u.st.acc + 0.1) * (1 - evOf(b, t))
+        : R() < Math.min(0.95, u.st.acc + 0.25);
+    b.fx.push({
+      k: 'torp',
+      x: u.x,
+      y: u.y,
+      x2: t.x + (hit ? 0 : (R() - 0.5) * 40),
+      y2: t.y + (hit ? 0 : (R() - 0.5) * 40),
+      a: 0,
+      s: side,
+      hit,
+    });
+    if (hit) strike(t, t.port ? 40 : 60);
+  }
 }
 function boom(b, u, g) {
   u.alive = false;
@@ -653,6 +792,26 @@ function defAct(b, u, dt, L) {
         s: u.side,
       });
       if (hit) hurt(b, u, t, 4);
+    }
+    return;
+  }
+  if (u.type === 'asw') {
+    // Ubåtvernet treffer bare undervannsdroner.
+    const k = SEADEF.asw,
+      t = nearest(L.sub[foe], u, (e) => d2(u, e) < k.rng * k.rng);
+    if (t) {
+      u.cd = k.cd;
+      u.ax = t.x;
+      u.ay = t.y;
+      const hit = R() < k.acc * (1 - evOf(b, t));
+      b.fx.push({
+        k: 'dc',
+        x: t.x + (hit ? 0 : (R() - 0.5) * 30),
+        y: t.y + (hit ? 0 : (R() - 0.5) * 30),
+        a: 0,
+        s: u.side,
+      });
+      if (hit) hurt(b, u, t, k.dmg);
     }
     return;
   }
@@ -757,6 +916,7 @@ function aiThink(b) {
       if (u.side === s) mine += u.st.cost;
       else {
         theirs += u.st.cost;
+        if (u.sub) continue;
         if (Math.abs(u.x - eb.x) < 330) near++;
         if (u.st.cost > tv) {
           tv = u.st.cost;
@@ -764,7 +924,7 @@ function aiThink(b) {
         }
       }
     } else if (u.kind === 'def' && u.side === o && ai.kind === 'sly') {
-      const c = DEF[u.type].c;
+      const c = ALLDEF[u.type].c;
       if (c > tv) {
         tv = c;
         top = u;
@@ -852,10 +1012,12 @@ export function step(b, dt) {
     defs: [[], []],
     gr: [[], []],
     jam: [[], []],
+    sub: [[], []],
   };
   for (const u of b.u) {
     if (!u.alive) continue;
-    if (u.kind === 'drone') {
+    if (u.sub) L.sub[u.side].push(u);
+    else if (u.kind === 'drone') {
       L.dr[u.side].push(u);
       if (u.wp === 'jam')
         L.jam[u.side].push({
@@ -894,11 +1056,22 @@ export function step(b, dt) {
       for (const e of L.defs[1 - s]) if (d2(u, e) < r2) e.mk = b.t + 0.6;
     }
   for (let s = 0; s < 2; s++) for (const u of L.dr[s]) if (u.alive) act(b, u, dt, L);
+  for (let s = 0; s < 2; s++) for (const u of L.sub[s]) if (u.alive) subAct(b, u, dt, L);
   for (let s = 0; s < 2; s++) for (const u of L.gr[s]) if (u.alive) defAct(b, u, dt, L);
   b.u = b.u.filter((u) => u.alive || u.kind === 'base');
   for (const f of b.fx) f.a += dt;
   b.fx = b.fx.filter(
-    (f) => f.a < (f.k === 'tr' ? 0.12 : f.k === 'ms' ? 0.35 : f.k === 'down' ? 1.2 : 0.7),
+    (f) =>
+      f.a <
+      (f.k === 'tr'
+        ? 0.12
+        : f.k === 'ms'
+          ? 0.35
+          : f.k === 'torp'
+            ? 0.9
+            : f.k === 'down'
+              ? 1.2
+              : 0.7),
   );
   if (b.t >= b.nt) {
     b.nt += 1;
@@ -912,7 +1085,7 @@ export function step(b, dt) {
         u.alive &&
         u.side === s &&
         u.kind === 'drone' &&
-        (u.wp === 'kami' || u.wp === 'mg' || (u.wp === 'bomb' && u.ammo > 0)),
+        (u.wp === 'kami' || u.wp === 'mg' || ((u.wp === 'bomb' || u.wp === 'torp') && u.ammo > 0)),
     );
   if (!b.base[0].alive || !b.base[1].alive) finish(b);
   else if (b.t >= MAXT || (!canHit(0) && !canHit(1))) finish(b);
@@ -925,7 +1098,7 @@ function finish(b) {
     const st = b.st[s];
     let v = 0;
     st.designs.forEach((d) => (v += d.cost * (d.lost + d.used)));
-    for (const k in DEF) v += DEF[k].c * st.defs[k].lost;
+    for (const k in st.defs) v += ALLDEF[k].c * st.defs[k].lost;
     return v;
   });
   let w = null,

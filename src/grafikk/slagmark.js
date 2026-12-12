@@ -4,7 +4,7 @@
  */
 
 import { fleet } from '../fabrikk/fabrikk.js';
-import { DEF } from '../fabrikk/forsvar.js';
+import { ALLDEF, DEF } from '../fabrikk/forsvar.js';
 import { C, colors, RGB, rgba } from './farger.js';
 import {
   baseM,
@@ -12,7 +12,12 @@ import {
   curTSeed,
   dec,
   DPR,
+  H,
   K,
+  mapChanged,
+  resize,
+  SEA,
+  W,
   OX,
   OY,
   ROT,
@@ -27,10 +32,10 @@ import { bodyDim, bodyPath, geo } from './tegninger.js';
 import { RM } from '../grensesnitt/hjelpere.js';
 import { hover } from '../grensesnitt/verktoytips.js';
 import { B, mode, paused, vt } from '../kamp/kamp.js';
-import { battle, H, W } from '../kamp/simulering.js';
-import { curWx, enemy, FREE, known } from '../kampanje/kampanje.js';
+import { battle } from '../kamp/simulering.js';
+import { curWx, enemy, FREE, known, op } from '../kampanje/kampanje.js';
 import { S } from '../lagring/lagring.js';
-import { stats } from '../verksted/deler.js';
+import { isSub, stats } from '../verksted/deler.js';
 
 export function droneShape(c, m, col, t, jam, ammo, wreck) {
   const G = geo(m),
@@ -183,6 +188,118 @@ export function droneShape(c, m, col, t, jam, ammo, wreck) {
     c.arc(0, hl * 0.8, 0.6, 0, 6.29);
     c.fill();
   }
+}
+/* Undervannsdrone sett ovenfra: smalt skrog med tårn, sett gjennom vannet. */
+export function subShape(c, m, col, t) {
+  const big = m.frame === 'ubt',
+    hl = big ? 15 : 11,
+    hw = big ? 4.2 : 3.1;
+  c.fillStyle = C.carbon;
+  c.beginPath();
+  c.ellipse(0, 0, hw, hl, 0, 0, 6.29);
+  c.fill();
+  c.fillStyle = col;
+  c.beginPath();
+  c.ellipse(0, -hl * 0.15, hw * 0.55, hl * 0.55, 0, 0, 6.29);
+  c.fill();
+  c.fillStyle = C.carbon;
+  c.fillRect(-hw * 0.45, -hl * 0.35, hw * 0.9, hl * 0.32);
+  // Ror og propell bak
+  c.strokeStyle = C.carbon;
+  c.lineWidth = 0.9;
+  c.beginPath();
+  c.moveTo(-hw * 1.3, hl * 0.82);
+  c.lineTo(hw * 1.3, hl * 0.82);
+  c.stroke();
+  c.strokeStyle = rgba('panel', 0.8);
+  c.lineWidth = 0.7;
+  const a = t * 14;
+  c.beginPath();
+  c.moveTo(Math.cos(a) * 2, hl + Math.sin(a) * 0.6);
+  c.lineTo(-Math.cos(a) * 2, hl - Math.sin(a) * 0.6);
+  c.stroke();
+  if (m.weapon === 'torp') {
+    c.fillStyle = C.metal;
+    c.fillRect(-hw - 1.2, -hl * 0.5, 1.2, hl * 0.6);
+    c.fillRect(hw, -hl * 0.5, 1.2, hl * 0.6);
+  }
+}
+function drawSub(u, col, t) {
+  const g = Math.max(1, 13 / (24 * K)),
+    a = Math.atan2(u.vy, u.vx) + Math.PI / 2;
+  // Kjølvann
+  if (!u.parked) {
+    ctx.strokeStyle = rgba('panel', 0.45);
+    ctx.lineWidth = 1.2 / K;
+    const bx = u.x - Math.cos(a - Math.PI / 2) * 14 * g,
+      by = u.y - Math.sin(a - Math.PI / 2) * 14 * g;
+    ctx.beginPath();
+    ctx.moveTo(u.x, u.y);
+    ctx.lineTo(bx - Math.cos(a) * 4, by - Math.sin(a) * 4);
+    ctx.moveTo(u.x, u.y);
+    ctx.lineTo(bx + Math.cos(a) * 4, by + Math.sin(a) * 4);
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.globalAlpha = 0.82;
+  ctx.translate(u.x, u.y);
+  ctx.rotate(a);
+  ctx.scale(g, g);
+  subShape(ctx, u.m, col, t + (u.ph || 0));
+  ctx.restore();
+  if (u.side === 1) {
+    const r = 5 / K;
+    ctx.save();
+    ctx.translate(u.x + 7 * g, u.y - 7 * g);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = C.ink;
+    ctx.strokeStyle = C.panel;
+    ctx.lineWidth = 0.9 / K;
+    ctx.fillRect(-r / 2, -r / 2, r, r);
+    ctx.strokeRect(-r / 2, -r / 2, r, r);
+    ctx.restore();
+  }
+}
+/* Havnen på havkart: kai ut fra basen og et skip ved kaia. */
+function drawPort(p, col) {
+  const dir = p.side ? -1 : 1,
+    L = 1 / K,
+    by = p.y - 50 - 145;
+  ctx.save();
+  ctx.lineWidth = 1 * L;
+  // Vei ned til kaia
+  ctx.strokeStyle = C.roadedge;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(p.x - dir * 40, by + 100);
+  ctx.quadraticCurveTo(p.x - dir * 30, p.y - 60, p.x - dir * 10, p.y - 40);
+  ctx.stroke();
+  ctx.strokeStyle = C.road;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // Kai
+  box(p.x - dir * 18 - 9, p.y - 50, 18, 46, C.concrete, C.ink);
+  box(p.x - 26, p.y - 8, 52, 12, C.concrete, C.ink);
+  // Skip ved kaia
+  ctx.translate(p.x + dir * 8, p.y + 20);
+  ctx.fillStyle = C.shadow;
+  ctx.beginPath();
+  ctx.ellipse(2, 2, 26, 7, 0, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = C.metal;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 1 * L;
+  ctx.beginPath();
+  ctx.moveTo(-26, 0);
+  ctx.quadraticCurveTo(-20, -7, 18, -6);
+  ctx.lineTo(28, 0);
+  ctx.lineTo(18, 6);
+  ctx.quadraticCurveTo(-20, 7, -26, 0);
+  ctx.fill();
+  ctx.stroke();
+  box(-10, -4, 12, 8, col, C.ink);
+  box(6, -2.5, 6, 5, C.roof, C.ink);
+  ctx.restore();
 }
 function droneScale(m) {
   const G = geo(m);
@@ -453,6 +570,26 @@ function drawBase(dir, col, t) {
 function drawDef(u, dir, col) {
   const L = 1 / K,
     ink = C.ink;
+  if (u.type === 'asw') {
+    // Sonarbøye med dypvannsbomber på en liten flåte
+    ctx.fillStyle = rgba('panel', 0.35);
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, 6.29);
+    ctx.fill();
+    box(-10, -4, 20, 8, C.metal, ink);
+    ctx.fillStyle = col;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1 * L;
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, 6.29);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = C.warm;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.8, 0, 6.29);
+    ctx.fill();
+    return;
+  }
   ctx.fillStyle = rgba('concrete', 0.9);
   ctx.beginPath();
   ctx.arc(0, 0, 12, 0, 6.29);
@@ -610,6 +747,7 @@ function begin() {
 }
 export function draw() {
   if (!terr || S.tab !== 'kamp') return;
+  if (mapChanged()) return resize();
   if (TS !== curTSeed()) {
     colors();
     setTerr(terrain());
@@ -628,13 +766,14 @@ export function draw() {
       if (u.type === 'ew') {
         ring(u.x, u.y, DEF.ew.jam, side[u.side], true, 0.45);
         pulses(u.x, u.y, DEF.ew.jam, side[u.side], t);
-      } else ring(u.x, u.y, DEF[u.type].rng, side[u.side], true, 0.16);
+      } else ring(u.x, u.y, ALLDEF[u.type].rng, side[u.side], true, 0.16);
     }
     if (u.kind === 'drone' && u.wp === 'jam') {
       ring(u.x, u.y, 125, side[u.side], true, 0.35);
       pulses(u.x, u.y, 125, side[u.side], t + u.ph);
     }
   }
+  if (B.port) for (const p of B.port) drawPort(p, side[p.side]);
   for (const u of B.u) if (u.alive && u.kind !== 'drone') drawGround(u, side[u.side], t, true);
   const ds = B.u.filter((u) => u.alive && u.kind === 'drone');
   ctx.lineWidth = 0.7 / K;
@@ -653,8 +792,12 @@ export function draw() {
     }
   drawParts(false);
   if (B.wx === 'natt') wxOver('natt', t);
-  for (const u of ds) drawShadow(u);
+  for (const u of ds) if (!u.sub) drawShadow(u);
   for (const u of ds) {
+    if (u.sub) {
+      drawSub(u, side[u.side], t);
+      continue;
+    }
     drawDrone(u, side[u.side], t);
     if (u.mk > B.t) {
       ctx.strokeStyle = side[1 - u.side];
@@ -720,7 +863,7 @@ export function draw() {
   }
   if (C0.reg > B.t) {
     const x = B.base[0].x + 170,
-      y = H / 2;
+      y = B.base[0].y;
     ctx.strokeStyle = C.blue;
     ctx.lineWidth = 1.4 / K;
     ctx.setLineDash([4 / K, 4 / K]);
@@ -753,20 +896,39 @@ function drawRest() {
       defs: E.defs,
     },
     1,
+    { map: op().map },
   );
   for (const u of pre.u)
     if (u.kind === 'def') {
       if (u.type === 'ew') ring(u.x, u.y, DEF.ew.jam, side[u.side], true, 0.45);
-      else ring(u.x, u.y, DEF[u.type].rng, side[u.side], true, 0.16);
+      else ring(u.x, u.y, ALLDEF[u.type].rng, side[u.side], true, 0.16);
     }
+  if (pre.port) for (const p of pre.port) drawPort(p, side[p.side]);
+  // Oppstilling: luftdroner på land, undervannsdroner i vannet ved havnen.
+  const yTop = SEA ? 60 : 95,
+    ySpan = SEA ? SEA - 150 : 370,
+    park = (u, n, rows, dir, sub) => {
+      const col = Math.floor(n / rows),
+        row = n % rows;
+      if (sub) {
+        const p = pre.port[u.side];
+        u.x = p.x + dir * (70 + col * 26);
+        u.y = p.y - 10 + row * 26;
+      } else {
+        u.x = dir > 0 ? 118 + col * 30 : W - 118 - col * 30;
+        u.y = yTop + row * (ySpan / (rows - 1));
+      }
+      u.sub = sub ? 1 : 0;
+      return u;
+    };
   const kn = known(),
     wx = curWx();
   if (!kn) {
-    const g = ctx.createLinearGradient(560, 0, 740, 0);
+    const g = ctx.createLinearGradient(W * 0.56, 0, W * 0.74, 0);
     g.addColorStop(0, rgba('bg', 0));
     g.addColorStop(1, C.fog);
     ctx.fillStyle = g;
-    ctx.fillRect(560, 0, 440, H);
+    ctx.fillRect(W * 0.56, 0, W * 0.44, H);
     let s = 11;
     const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     ctx.textAlign = 'center';
@@ -774,37 +936,43 @@ function drawRest() {
     for (let i = 0; i < 14; i++) {
       ctx.globalAlpha = 0.3 + r() * 0.4;
       ctx.font = `700 ${16 + r() * 16}px "Barlow Condensed","Arial Narrow",sans-serif`;
-      tx(ctx, 'fillText', '?', 740 + r() * 170, 60 + r() * 440);
+      tx(ctx, 'fillText', '?', W * 0.74 + r() * W * 0.17, 60 + r() * (H - 120));
     }
     ctx.globalAlpha = 1;
   }
   const parked = [];
   if (kn) {
-    let n = 0;
+    let n = 0,
+      ns = 0;
     const tot = E.designs.reduce((a, d) => a + d.count, 0),
       rows = Math.max(5, Math.min(9, Math.ceil(tot / 4)));
     E.designs.forEach((d) => {
-      const st = stats(d.m);
+      const st = stats(d.m),
+        sb = isSub(d.m);
       for (let i = 0; i < d.count; i++) {
-        const col = Math.floor(n / rows),
-          row = n % rows;
-        parked.push({
-          x: W - 118 - col * 30,
-          y: 95 + row * (370 / (rows - 1)),
-          vx: -1,
-          vy: 0,
-          st,
-          m: d.m,
-          wp: d.m.weapon,
-          ammo: st.ammo || 4,
-          hp: 1,
-          maxhp: 1,
-          ph: n + 50,
-          parked: 1,
-          side: 1,
-          kind: 'drone',
-        });
-        n++;
+        parked.push(
+          park(
+            {
+              vx: -1,
+              vy: 0,
+              st,
+              m: d.m,
+              wp: d.m.weapon,
+              ammo: st.ammo || 4,
+              hp: 1,
+              maxhp: 1,
+              ph: n + 50,
+              parked: 1,
+              side: 1,
+              kind: 'drone',
+            },
+            sb ? ns : n,
+            sb ? 3 : rows,
+            -1,
+            sb,
+          ),
+        );
+        sb ? ns++ : n++;
       }
     });
   }
@@ -814,43 +982,50 @@ function drawRest() {
   if (!ROT)
     ctx.fillText(
       kn ? (S.op === FREE ? 'Fiendens styrke' : 'Fiendens styrke, kjent') : 'Ukjent fiendestyrke',
-      830,
+      W * 0.83,
       H - 28,
     );
   for (const u of pre.u) if (u.kind !== 'drone') drawGround(u, side[u.side], 0, false);
-  let n = 0;
+  let n = 0,
+    ns = 0;
   const tot = F.designs.reduce((a, d) => a + d.count, 0),
     rows = Math.max(5, Math.min(9, Math.ceil(tot / 4))),
     list = [];
   F.designs.forEach((d) => {
-    const st = stats(d.m);
+    const st = stats(d.m),
+      sb = isSub(d.m);
     for (let i = 0; i < d.count; i++) {
-      const col = Math.floor(n / rows),
-        row = n % rows;
-      list.push({
-        x: 118 + col * 30,
-        y: 95 + row * (370 / (rows - 1)),
-        vx: 1,
-        vy: 0,
-        st,
-        m: d.m,
-        wp: d.m.weapon,
-        ammo: st.ammo || 4,
-        hp: 1,
-        maxhp: 1,
-        ph: n,
-        parked: 1,
-        side: 0,
-        kind: 'drone',
-      });
-      n++;
+      list.push(
+        park(
+          {
+            vx: 1,
+            vy: 0,
+            st,
+            m: d.m,
+            wp: d.m.weapon,
+            ammo: st.ammo || 4,
+            hp: 1,
+            maxhp: 1,
+            ph: n,
+            parked: 1,
+            side: 0,
+            kind: 'drone',
+          },
+          sb ? ns : n,
+          sb ? 3 : rows,
+          1,
+          sb,
+        ),
+      );
+      sb ? ns++ : n++;
     }
   });
   if (wx === 'natt') wxOver('natt', 0);
-  list.forEach(drawShadow);
-  list.forEach((u) => drawDrone(u, C.blue, u.ph * 0.37));
-  parked.forEach(drawShadow);
-  parked.forEach((u) => drawDrone(u, C.red, u.ph * 0.37));
+  const dd = (u, col) => (u.sub ? drawSub(u, col, u.ph * 0.37) : drawDrone(u, col, u.ph * 0.37));
+  list.forEach((u) => u.sub || drawShadow(u));
+  list.forEach((u) => dd(u, C.blue));
+  parked.forEach((u) => u.sub || drawShadow(u));
+  parked.forEach((u) => dd(u, C.red));
   if (wx === 'natt') lights(list.concat(parked), 0);
   else if (wx !== 'klar') wxOver(wx, 0);
   if (!tot) {

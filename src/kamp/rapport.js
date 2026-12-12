@@ -2,7 +2,7 @@
  * Etterrapporten: lærdom, styrke over tid og tabellen over alle enheter.
  */
 
-import { DEF } from '../fabrikk/forsvar.js';
+import { ALLDEF } from '../fabrikk/forsvar.js';
 import { defSVG, droneSVG } from '../grafikk/tegninger.js';
 import { $, esc, fmt, mmss } from '../grensesnitt/hjelpere.js';
 import { B, RI, starsFor } from './kamp.js';
@@ -140,11 +140,11 @@ export function renderReport() {
         return `<tr class="${cls}"><td><div>${droneSVG(m, col)}<span>${esc(d.name)} <span class="muted">${esc(role(m).toLowerCase())}</span></span></div></td><td>${d.built}</td><td>${d.lost}</td><td>${d.used}</td><td>${d.ret}</td><td>${Math.round(d.jam)}</td><td>${d.kills}</td><td>${fmt(d.dmg)}</td><td>${d.kills ? fmt((d.cost * (d.lost + d.used)) / d.kills) : '–'}</td></tr>`;
       })
       .join('') +
-    Object.keys(DEF)
+    Object.keys(st.defs)
       .filter((k) => st.defs[k].built)
       .map(
         (k) =>
-          `<tr class="${cls}"><td><div>${defSVG(k)}<span>${DEF[k].n}</span></div></td><td>${st.defs[k].built}</td><td>${st.defs[k].lost}</td><td>–</td><td>–</td><td>–</td><td>${st.defs[k].kills}</td><td>${fmt(st.defs[k].dmg)}</td><td>–</td></tr>`,
+          `<tr class="${cls}"><td><div>${defSVG(k)}<span>${ALLDEF[k].n}</span></div></td><td>${st.defs[k].built}</td><td>${st.defs[k].lost}</td><td>–</td><td>–</td><td>–</td><td>${st.defs[k].kills}</td><td>${fmt(st.defs[k].dmg)}</td><td>–</td></tr>`,
       )
       .join('');
   const title = RI.practice

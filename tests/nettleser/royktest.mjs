@@ -122,6 +122,15 @@ async function spill(navn, oppsett) {
   assert.equal(await p.locator('.pip.c2[disabled]').count(), 6);
   steg('kampanje 2 er åpen etter kampanje 1');
 
+  // I kampanje 2 kan verkstedet bygge undervannsdroner.
+  await synlig('#tabs [data-v="verksted"]').click();
+  await synlig('[data-act="domain"][data-v="sea"]').click();
+  const skrog = await p.evaluate(
+    () => JSON.parse(localStorage.getItem('dronefabrikken.v1')).designs[0].m.frame,
+  );
+  assert.equal(skrog, 'ubl', 'dronen ble ikke en undervannsdrone');
+  steg('undervannsdrone i verkstedet');
+
   assert.deepEqual(feil, [], `feil i nettleseren (${navn})`);
   await browser.close();
 }

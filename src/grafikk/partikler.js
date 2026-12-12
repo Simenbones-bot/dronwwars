@@ -148,6 +148,32 @@ export function onFx(f) {
       bend: (Math.random() - 0.5) * (f.big ? 90 : 40),
     });
     sfx('ms', f.x, f.big ? 1 : 0.7);
+  } else if (f.k === 'torp') {
+    // Torpedo: langsom stripe gjennom vannet.
+    part({
+      k: 'ms',
+      x: f.x,
+      y: f.y,
+      x0: f.x,
+      y0: f.y,
+      x2: f.x2,
+      y2: f.y2,
+      L: 0.8,
+      s: f.s,
+      hit: f.hit,
+      bend: (Math.random() - 0.5) * 20,
+    });
+    sfx('ms', f.x, 0.5);
+  } else if (f.k === 'dc') {
+    // Dypvannsbombe: sprut i vannet.
+    part({
+      k: 'boom',
+      x: f.x,
+      y: f.y,
+      r: 9,
+      d: 0,
+    });
+    sfx('hit', f.x, 0.6);
   } else if (f.k === 'blast') {
     part({
       k: 'boom',

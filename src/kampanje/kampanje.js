@@ -4,7 +4,7 @@
  */
 
 import { fleet, limits } from '../fabrikk/fabrikk.js';
-import { DEF } from '../fabrikk/forsvar.js';
+import { ALLDEF } from '../fabrikk/forsvar.js';
 import { badge, WXI } from '../grafikk/ikoner.js';
 import { LANDNAVN, landOf, tseed } from '../grafikk/kart.js';
 import { renderAll, setTab } from '../grensesnitt/faner.js';
@@ -16,7 +16,7 @@ import { dailyOp, dgen, dkey, dlabel, dstate, untilMidnight } from './dagens.js'
 import { AUG, augButtons, augs, endlessEnemy, endlessOp } from './fremstot.js';
 import { counter, OPS, OPS2 } from './operasjoner.js';
 import { S, save } from '../lagring/lagring.js';
-import { MOD } from '../verksted/deler.js';
+import { part } from '../verksted/deler.js';
 import { setTR, TR } from '../verksted/testbane.js';
 
 export const FREE = OPS.length;
@@ -91,6 +91,8 @@ export const op = () =>
         ? dailyOp()
         : campOps(S.op)[campNo(S.op)];
 export const curWx = () => op().wx || 'klar';
+/** Om valgt operasjon foregår på et havkart med undervannsdroner. */
+export const seaOp = () => !!(op().map && op().map.sea);
 export const opKey = () =>
   S.op === DAILY
     ? 'd' + dkey()
@@ -223,30 +225,30 @@ const CAMP2 = [
     ],
   },
   {
-    n: 'Oberst Bombe',
+    n: 'Kommandør Dyp',
     r: 4,
     q: [
-      'Først luftvernet ditt. Så resten.',
-      'Ingenting står igjen etter oss.',
-      'Bombeløypa er stengt. Foreløpig.',
+      'Dere ser lufta. Vi er under den.',
+      'Havet tok dere, slik det tar alle.',
+      'Sonaren deres var bedre enn vår i dag.',
     ],
   },
   {
-    n: 'Major Ekko',
+    n: 'Oberst Bombe',
     r: 4,
     q: [
-      'Vi ser dere gjennom tåka. Dere ser ingenting.',
-      'Radaren lyver aldri.',
-      'Kjeden er brutt. Det burde ikke gå an.',
+      'Først forsvaret ditt. Så resten.',
+      'Ingenting står igjen etter oss.',
+      'Bombeløypa er stengt. Foreløpig.',
     ],
   },
   {
     n: 'Generalmajor Mur',
     r: 4,
     q: [
-      'Hver takrygg er et luftvern. Velkommen til byen.',
-      'Byen faller ikke.',
-      'Gatene er deres. Jeg trekker meg ut.',
+      'Hvert tak er et luftvern, og havna er stengt. Velkommen.',
+      'Havnebyen faller ikke.',
+      'Gatene og havna er deres. Jeg trekker meg ut.',
     ],
   },
   {
@@ -267,7 +269,7 @@ const CAMP2 = [
     n: 'Feltmarskalk Rev',
     r: 5,
     q: [
-      'Siste gang. Nå har jeg alt.',
+      'Siste gang. Nå har jeg alt, både i lufta og under vann.',
       'Reven vinner alltid til slutt.',
       'Krigen er over. Du vant den.',
     ],
@@ -379,6 +381,7 @@ export function bopt(duel) {
     syn: duel ? [true, true] : [true, false],
     ai: duel ? null : commander().ai,
     autoRes: 45,
+    ...(op().map ? { map: op().map } : {}),
   };
 }
 export const known = () =>
@@ -433,11 +436,11 @@ export function renderOp() {
   if (S.op === ENDLESS && e.doc)
     intel += `<li>${e.doc === 'Speilet' ? 'Fienden har studert forrige runde din og bygget et motsvar.' : 'Etterretning: fienden ligner mest på «' + esc(e.doc) + '».'}</li>`;
   if (e.why) intel += e.why.map((t) => `<li>${esc(t)}</li>`).join('');
-  const dk = Object.keys(DEF).filter((k) => e.fleet.defs[k]);
-  intel += `<li class="k">Kjente bakkemål: ${dk.length ? dk.map((k) => e.fleet.defs[k] + ' × ' + DEF[k].n.toLowerCase()).join(', ') : 'bare basen'}.</li>`;
+  const dk = Object.keys(ALLDEF).filter((k) => e.fleet.defs[k]);
+  intel += `<li class="k">Kjente bakkemål: ${dk.length ? dk.map((k) => e.fleet.defs[k] + ' × ' + ALLDEF[k].n.toLowerCase()).join(', ') : 'bare basen'}.</li>`;
   const kn = known();
   if (kn)
-    intel += `<li class="k">${S.op === FREE ? 'Fiendens styrke' : S.ic && S.ic.key === opKey() ? 'Etterretning (kjøpt)' : 'Fra forrige forsøk'}: ${e.fleet.designs.map((d) => d.count + ' × ' + esc(d.name) + ' (' + MOD.weapon[d.m.weapon].n.toLowerCase() + ', ' + MOD.link[d.m.link].n.toLowerCase() + ')').join(', ')}.</li>`;
+    intel += `<li class="k">${S.op === FREE ? 'Fiendens styrke' : S.ic && S.ic.key === opKey() ? 'Etterretning (kjøpt)' : 'Fra forrige forsøk'}: ${e.fleet.designs.map((d) => d.count + ' × ' + esc(d.name) + ' (' + part('weapon', d.m.weapon).n.toLowerCase() + ', ' + part('link', d.m.link).n.toLowerCase() + ')').join(', ')}.</li>`;
   const head =
     S.op === FREE
       ? 'Sandkasse'

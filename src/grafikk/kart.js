@@ -7,8 +7,8 @@ import { C, colors, RGB, rgba } from './farger.js';
 import { draw } from './slagmark.js';
 import { $ } from '../grensesnitt/hjelpere.js';
 import { B } from '../kamp/kamp.js';
-import { H, W } from '../kamp/simulering.js';
-import { FREE, isCamp } from '../kampanje/kampanje.js';
+import { H as H0, seaLine, W as W0 } from '../kamp/simulering.js';
+import { FREE, isCamp, op } from '../kampanje/kampanje.js';
 import { S } from '../lagring/lagring.js';
 
 const cv = $('cv');
@@ -26,6 +26,19 @@ export let dctx = null;
 let RX0 = 505;
 let RP = 0;
 export let TS = null;
+/* Kartets størrelse. Havkart (kampanje 2) er større og har hav under linjen
+   SEA. Settes fra kampen som pågår, eller fra valgt operasjon før kampen. */
+export let W = W0,
+  H = H0,
+  SEA = 0;
+export function mapNow() {
+  if (B && B.W) return { w: B.W, h: B.H, sea: B.sea || 0 };
+  const m = op().map;
+  return m ? { w: m.w, h: m.h, sea: m.sea ? seaLine(m.h) : 0 } : { w: W0, h: H0, sea: 0 };
+}
+const mapKey = () => W + 'x' + H + 's' + SEA;
+/** Kystlinjen på havkart: litt bølgete rundt SEA. */
+export const coastY = (x) => SEA + Math.sin(x / 90 + RP) * 6 + Math.sin(x / 31) * 2.5;
 const riverX = (y) => RX0 + Math.sin(y / 70 + RP) * 26 + Math.sin(y / 23 + RP * 2) * 6;
 export function tseed() {
   return isCamp(S.op)
@@ -35,6 +48,11 @@ export function tseed() {
       : 3001 + (S.run.seed % 997) + S.run.round * 131;
 }
 export const curTSeed = () => (B && B.tseed ? B.tseed : tseed());
+/** Om kartet må måles opp på nytt fordi kartstørrelsen er endret. */
+export function mapChanged() {
+  const m = mapNow();
+  return m.w !== W || m.h !== H || m.sea !== SEA;
+}
 /* Stående telefon: kartet roteres, egen base nederst og fienden øverst. */
 export let ROT = false;
 export function baseM(sx, sy) {
@@ -73,11 +91,25 @@ export function resize() {
   const nw = Math.round(r.width * DPR),
     nh = Math.round(r.height * DPR),
     rot = r.height > r.width * 1.08;
-  if (terr && nw === cv.width && nh === cv.height && rot === ROT) {
+  const nm = mapNow();
+  if (
+    terr &&
+    nw === cv.width &&
+    nh === cv.height &&
+    rot === ROT &&
+    nm.w === W &&
+    nm.h === H &&
+    nm.sea === SEA
+  ) {
     draw();
     return;
   }
-  const old = rot === ROT ? dec : null;
+  const mp = mapNow(),
+    k0 = mapKey();
+  W = mp.w;
+  H = mp.h;
+  SEA = mp.sea;
+  const old = rot === ROT && k0 === mapKey() ? dec : null;
   ROT = rot;
   f.classList.toggle('portrait', ROT);
   cv.width = nw;
@@ -137,7 +169,7 @@ const LAND = {
 };
 // Landskap per operasjon (indeks i S.op). 10–16 er kampanje 2.
 const KAMPANJE_LAND = ['skog', 'jorde', 'fjell', 'by', 'by', 'kyst', 'fjell'];
-KAMPANJE_LAND.push(...[, , ,], 'kyst', 'jorde', 'fjell', 'by', 'skog', 'fjell', 'by');
+KAMPANJE_LAND.push(...[, , ,], 'jorde', 'skog', 'fjell', 'by', 'jorde', 'fjell', 'by');
 export function landOf(seed) {
   const i = (seed - 4242) / 977;
   if (Number.isInteger(i) && KAMPANJE_LAND[i]) return KAMPANJE_LAND[i];
@@ -151,6 +183,58 @@ export const LANDNAVN = {
   by: 'Tettsted',
   kyst: 'Kyst',
 };
+/* Havet på havkart: alt under kystlinjen, med strand, dybde og bølger. */
+function seaArea(g, r) {
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, W, H);
+  g.clip();
+  const shore = () => {
+    g.beginPath();
+    g.moveTo(-10, H + 10);
+    g.lineTo(-10, coastY(0));
+    for (let x = 0; x <= W + 10; x += 8) g.lineTo(x, coastY(x));
+    g.lineTo(W + 10, H + 10);
+    g.closePath();
+  };
+  shore();
+  g.fillStyle = C.bank;
+  g.fill();
+  g.save();
+  g.translate(0, 6);
+  shore();
+  g.fillStyle = C.river;
+  g.fill();
+  const dg = g.createLinearGradient(0, SEA, 0, H);
+  dg.addColorStop(0, rgba('ink', 0));
+  dg.addColorStop(1, rgba('ink', 0.16));
+  g.fillStyle = dg;
+  g.fill();
+  g.restore();
+  // Dybdekurver langs kysten
+  g.strokeStyle = rgba('panel', 0.35);
+  g.lineWidth = 0.8 / K;
+  for (const d of [40, 95, 170]) {
+    g.beginPath();
+    for (let x = 0; x <= W; x += 10) {
+      const y = coastY(x) + d + Math.sin(x / (60 + d) + d) * (6 + d / 12);
+      x ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+  }
+  // Små bølger
+  g.strokeStyle = rgba('panel', 0.5);
+  g.lineWidth = 0.9 / K;
+  for (let i = 0; i < 70; i++) {
+    const x = r() * W,
+      y = SEA + 30 + r() * (H - SEA - 40);
+    g.beginPath();
+    g.moveTo(x - 4, y);
+    g.quadraticCurveTo(x, y - 2.5, x + 4, y);
+    g.stroke();
+  }
+  g.restore();
+}
 export function terrain() {
   const t = document.createElement('canvas');
   t.width = cv.width;
@@ -166,6 +250,19 @@ export function terrain() {
   let s = SEED;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const L = LAND[landOf(SEED)];
+  // Landskapet tegnes alltid i 1000 × 560. På havkart forstørres det og
+  // flyttes, så veien går mellom basene og havet dekker den nederste delen.
+  const LW = W0,
+    LH = H0;
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, W, H);
+  g.clip();
+  if (SEA) {
+    const k = W / LW;
+    g.translate(0, SEA - 95 - 300 * k);
+    g.scale(k, k);
+  }
   const hills = [];
   for (let i = 0; i < L.hills; i++)
     hills.push({
@@ -178,8 +275,8 @@ export function terrain() {
   const seaY = (x) => 62 + Math.sin(x / 120 + RP) * 16 + Math.sin(x / 37) * 5;
   const GX = 200,
     GY = 112,
-    cw = W / GX,
-    ch = H / GY,
+    cw = LW / GX,
+    ch = LH / GY,
     hf = new Float32Array((GX + 1) * (GY + 1));
   let mn = 1e9,
     mx = -1e9;
@@ -218,7 +315,7 @@ export function terrain() {
     }
   sg.putImageData(img, 0, 0);
   g.imageSmoothingEnabled = true;
-  g.drawImage(sc, 0, 0, W, H);
+  g.drawImage(sc, 0, 0, LW, LH);
   L.fields.forEach(([x, y, w, h2, a]) => {
     g.save();
     g.translate(x + w / 2, y + h2 / 2);
@@ -287,8 +384,8 @@ export function terrain() {
     return hf[j * (GX + 1) + i];
   };
   for (let n = 0; n < L.trees; n++) {
-    const x = r() * W,
-      y = r() * H,
+    const x = r() * LW,
+      y = r() * LH,
       h = fh(x, y),
       nz = Math.sin(x / 41) + Math.sin(y / 33 + x / 90) + Math.sin(x / 17 - y / 29) * 0.5;
     if (
@@ -313,7 +410,7 @@ export function terrain() {
   }
   const rp = () => {
     g.beginPath();
-    for (let y = -10; y <= H + 10; y += 6) {
+    for (let y = -10; y <= LH + 10; y += 6) {
       const x = riverX(y);
       y < 0 ? g.moveTo(x, y) : g.lineTo(x, y);
     }
@@ -324,8 +421,8 @@ export function terrain() {
     const sea = () => {
       g.beginPath();
       g.moveTo(0, 0);
-      for (let x = 0; x <= W; x += 10) g.lineTo(x, seaY(x));
-      g.lineTo(W, 0);
+      for (let x = 0; x <= LW; x += 10) g.lineTo(x, seaY(x));
+      g.lineTo(LW, 0);
       g.closePath();
     };
     sea();
@@ -333,7 +430,7 @@ export function terrain() {
     g.fill();
     g.save();
     g.beginPath();
-    g.rect(0, 0, W, H);
+    g.rect(0, 0, LW, LH);
     g.clip();
     g.translate(0, -7);
     sea();
@@ -429,6 +526,8 @@ export function terrain() {
     g.stroke();
     g.restore();
   }
+  g.restore();
+  if (SEA) seaArea(g, r);
   g.strokeStyle = rgba('ink', 0.08);
   g.lineWidth = 0.6 / K;
   for (let x = 100; x < W; x += 100) {
@@ -446,7 +545,8 @@ export function terrain() {
   g.fillStyle = rgba('ink', 0.4);
   g.font = `600 ${(11 / K) * Math.min(1, K * 1.4)}px Barlow,sans-serif`;
   g.textAlign = 'center';
-  'ABCDEFGHIJ'
+  'ABCDEFGHIJKLMNOP'
+    .slice(0, Math.round(W / 100))
     .split('')
     .forEach((l, i) => tx(g, 'fillText', l, 50 + i * 100, ROT ? H - 12 : H - 6));
   g.strokeStyle = rgba('ink', 0.25);
