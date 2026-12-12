@@ -107,6 +107,48 @@ export function newDecals(keep) {
   if (keep && keep.width) dctx.drawImage(keep, 0, 0, dec.width, dec.height);
   dctx.setTransform(...baseM());
 }
+/* Landskap for slagmarken. Bare utseende: motoren bruker ikke terrenget.
+   Kampanjens operasjoner har hvert sitt, andre kamper velger ut fra seeden. */
+const JORDER = [
+  [150, 60, 70, 90, 0.3],
+  [130, 400, 90, 70, -0.2],
+  [790, 80, 80, 70, 0.25],
+  [800, 420, 80, 80, -0.3],
+];
+const LAND = {
+  skog: { hills: 10, hh: 1, tree: 0.4, trees: 2600, fields: JORDER.slice(0, 2), houses: 0 },
+  jorde: {
+    hills: 7,
+    hh: 0.7,
+    tree: 1.4,
+    trees: 900,
+    fields: [
+      ...JORDER,
+      [250, 150, 110, 80, 0.15],
+      [620, 380, 120, 90, -0.12],
+      [260, 420, 100, 70, 0.4],
+      [640, 110, 100, 80, -0.35],
+    ],
+    houses: 6,
+  },
+  fjell: { hills: 16, hh: 1.5, tree: 1.1, trees: 1000, fields: [], houses: 0 },
+  by: { hills: 8, hh: 0.8, tree: 1.2, trees: 900, fields: JORDER, houses: 26 },
+  kyst: { hills: 9, hh: 0.9, tree: 0.9, trees: 1400, fields: JORDER.slice(2), houses: 8, sea: 1 },
+};
+const KAMPANJE_LAND = ['skog', 'jorde', 'fjell', 'by', 'by', 'kyst', 'fjell'];
+export function landOf(seed) {
+  const i = (seed - 4242) / 977;
+  if (Number.isInteger(i) && KAMPANJE_LAND[i]) return KAMPANJE_LAND[i];
+  const k = Object.keys(LAND);
+  return k[seed % k.length];
+}
+export const LANDNAVN = {
+  skog: 'Skog',
+  jorde: 'Jordbruk',
+  fjell: 'Fjell',
+  by: 'Tettsted',
+  kyst: 'Kyst',
+};
 export function terrain() {
   const t = document.createElement('canvas');
   t.width = cv.width;
@@ -121,14 +163,17 @@ export function terrain() {
   RP = SEED === 4242 ? 0 : (SEED % 628) / 100;
   let s = SEED;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const L = LAND[landOf(SEED)];
   const hills = [];
-  for (let i = 0; i < 10; i++)
+  for (let i = 0; i < L.hills; i++)
     hills.push({
       x: 120 + r() * 760,
       y: 30 + r() * 500,
       r: 60 + r() * 120,
-      h: 0.5 + r() * 0.7,
+      h: (0.5 + r() * 0.7) * L.hh,
     });
+  // Kysten ligger langs den ene langsiden av kartet.
+  const seaY = (x) => 62 + Math.sin(x / 120 + RP) * 16 + Math.sin(x / 37) * 5;
   const GX = 200,
     GY = 112,
     cw = W / GX,
@@ -172,12 +217,7 @@ export function terrain() {
   sg.putImageData(img, 0, 0);
   g.imageSmoothingEnabled = true;
   g.drawImage(sc, 0, 0, W, H);
-  [
-    [150, 60, 70, 90, 0.3],
-    [130, 400, 90, 70, -0.2],
-    [790, 80, 80, 70, 0.25],
-    [800, 420, 80, 80, -0.3],
-  ].forEach(([x, y, w, h2, a]) => {
+  L.fields.forEach(([x, y, w, h2, a]) => {
     g.save();
     g.translate(x + w / 2, y + h2 / 2);
     g.rotate(a);
@@ -244,12 +284,20 @@ export function terrain() {
       j = Math.min(GY, Math.max(0, Math.round(y / ch)));
     return hf[j * (GX + 1) + i];
   };
-  for (let n = 0; n < 1400; n++) {
+  for (let n = 0; n < L.trees; n++) {
     const x = r() * W,
       y = r() * H,
       h = fh(x, y),
       nz = Math.sin(x / 41) + Math.sin(y / 33 + x / 90) + Math.sin(x / 17 - y / 29) * 0.5;
-    if (x < 175 || x > 825 || Math.abs(x - riverX(y)) < 24 || h < 0.3 || h > 0.85 || nz < 0.9)
+    if (
+      x < 175 ||
+      x > 825 ||
+      Math.abs(x - riverX(y)) < 24 ||
+      h < 0.3 ||
+      h > 0.85 ||
+      nz < L.tree ||
+      (L.sea && y < seaY(x) + 12)
+    )
       continue;
     const rr = 2.4 + r() * 2.6;
     g.fillStyle = rgba('forest', 0.75);
@@ -270,6 +318,27 @@ export function terrain() {
   };
   g.lineCap = 'round';
   g.lineJoin = 'round';
+  if (L.sea) {
+    const sea = () => {
+      g.beginPath();
+      g.moveTo(0, 0);
+      for (let x = 0; x <= W; x += 10) g.lineTo(x, seaY(x));
+      g.lineTo(W, 0);
+      g.closePath();
+    };
+    sea();
+    g.fillStyle = C.bank;
+    g.fill();
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, W, H);
+    g.clip();
+    g.translate(0, -7);
+    sea();
+    g.fillStyle = C.river;
+    g.fill();
+    g.restore();
+  }
   rp();
   g.strokeStyle = C.bank;
   g.lineWidth = 20;
@@ -323,6 +392,41 @@ export function terrain() {
   g.fillRect(riverX(300) - 17, 295, 34, 10);
   g.fillStyle = C.road;
   g.fillRect(riverX(300) - 17, 296.5, 34, 7);
+  // Hus langs veien. Holder avstand til basene, elva og veien selv.
+  const roadY = (x) => {
+    for (let i = 1; i < pts.length; i++)
+      if (x <= pts[i][0]) {
+        const [x0, y0] = pts[i - 1],
+          [x1, y1] = pts[i];
+        return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+      }
+    return pts[pts.length - 1][1];
+  };
+  for (let n = 0, tries = 0; n < L.houses && tries < L.houses * 12; tries++) {
+    const x = 200 + r() * 600,
+      side = r() < 0.5 ? -1 : 1,
+      y = roadY(x) + side * (14 + r() * 32),
+      w = 9 + r() * 7,
+      h2 = 7 + r() * 4,
+      a = (r() - 0.5) * 0.5;
+    if (Math.abs(x - riverX(y)) < 30) continue;
+    n++;
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.fillStyle = C.shadow;
+    g.fillRect(-w / 2 + 1.5, -h2 / 2 + 1.5, w, h2);
+    g.fillStyle = C.roof;
+    g.fillRect(-w / 2, -h2 / 2, w, h2);
+    g.strokeStyle = rgba('ink', 0.35);
+    g.lineWidth = 0.5;
+    g.strokeRect(-w / 2, -h2 / 2, w, h2);
+    g.beginPath();
+    g.moveTo(-w / 2, 0);
+    g.lineTo(w / 2, 0);
+    g.stroke();
+    g.restore();
+  }
   g.strokeStyle = rgba('ink', 0.08);
   g.lineWidth = 0.6 / K;
   for (let x = 100; x < W; x += 100) {

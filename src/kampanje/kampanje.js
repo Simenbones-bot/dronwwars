@@ -6,6 +6,7 @@
 import { fleet, limits } from '../fabrikk/fabrikk.js';
 import { DEF } from '../fabrikk/forsvar.js';
 import { badge, WXI } from '../grafikk/ikoner.js';
+import { LANDNAVN, landOf, tseed } from '../grafikk/kart.js';
 import { renderAll, setTab } from '../grensesnitt/faner.js';
 import { $, clone, esc, fmt, MQ } from '../grensesnitt/hjelpere.js';
 import { mode, toRest } from '../kamp/kamp.js';
@@ -405,7 +406,7 @@ export function renderOp() {
         `<button class="opt" data-act="fwx" data-v="${k}" aria-pressed="${(S.free.wx || 'klar') === k}" style="padding:6px 4px"><b>${WX[k].n.replace('Klart vær', 'Klart')}</b></button>`,
     )
     .join('')}</div></div><div style="height:12px"></div>`;
-  h += `<div class="wxrow">${WXI[wx]}<div><b>${W2.n}</b>${esc(W2.d)}</div></div><ul class="intel">${intel}</ul>`;
+  h += `<div class="wxrow">${WXI[wx]}<div><b>${W2.n}</b>${esc(W2.d)}</div></div><ul class="intel">${intel}<li class="k">Terreng: ${LANDNAVN[landOf(tseed())].toLowerCase()}.</li></ul>`;
   if (!kn)
     h += `<button class="ghost sm" data-act="intel" style="margin-top:10px;width:100%" ${mode === 'run' || mode === 'ending' ? 'disabled' : ''}>Kjøp etterretning · koster 80 kr av budsjettet</button>`;
   h += `</details>`;
