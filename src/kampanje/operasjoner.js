@@ -129,7 +129,7 @@ export const OPS = [
       n: 1,
     },
     wx: 'natt',
-    budget: 1700,
+    budget: 1850,
     hours: 50,
     chips: 8,
     brief: 'Et tungt forsvart knutepunkt. Fienden har gravd seg ned bak luftvern.',
@@ -239,7 +239,7 @@ export const OPS2 = [
     brief: 'Om natten flyr fiendens bombedroner lavt over vannet mot forsvaret vårt.',
     intel: [
       'Tunge bombedroner går etter bakkeforsvaret ditt først, også ubåtvernet.',
-      'Avskjærere eskorterer bombeflyene, og undervannsdroner følger etter.',
+      'Avskjærere eskorterer bombeflyene. En EK-mast ved basen jammer radiostyrte droner.',
     ],
     enemy: {
       designs: [
@@ -247,7 +247,7 @@ export const OPS2 = [
         D('Ørn', 'mid', 'std', 'th', 'radio', 'none', 'intc', 3),
         AAL(4),
       ],
-      defs: { point: 0, area: 1, ew: 0, asw: 1 },
+      defs: { point: 0, area: 1, ew: 1, asw: 1 },
     },
   },
   {
@@ -260,7 +260,7 @@ export const OPS2 = [
     chips: 10,
     brief: 'Fienden har gjort havnebyen til et fort, med luftvern på takene og ubåtvern i havna.',
     intel: [
-      'To punktforsvar og ubåtvern i havna er bekreftet.',
+      'Punktforsvar, EK-mast og ubåtvern i havna er bekreftet.',
       'Pansrede kanondroner og torpedodroner holder seg nær basen.',
     ],
     enemy: {
@@ -269,7 +269,7 @@ export const OPS2 = [
         D('Ørn', 'mid', 'std', 'th', 'radio', 'none', 'intc', 2),
         HAI(2),
       ],
-      defs: { point: 2, area: 0, ew: 0, asw: 1 },
+      defs: { point: 1, area: 0, ew: 1, asw: 1 },
     },
   },
   {

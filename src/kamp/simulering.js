@@ -301,6 +301,9 @@ function launch(b, side) {
 }
 /** Høyden basene står på: midt på kartet, eller over kysten på havkart. */
 const MY = (b) => (b.sea ? b.sea - 95 : b.H / 2);
+/* Sprengladningen til en kamikazedrone: mindre på lette skrog (se stats). */
+const whOf = (u) => u.st.wh || 1;
+const whDr = (u) => u.st.whd || 1;
 const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 function evOf(b, t) {
   if (t.kind !== 'drone') return 0;
@@ -525,7 +528,7 @@ function act(b, u, dt, L) {
       for (const g of L.gr[foe]) {
         if (g.alive && d2(u, g) < (g.r + 6) ** 2) {
           if (R() < Math.min(0.95, u.st.acc + 0.3) * 0.35)
-            hurt(b, u, g, 55 * (u.st.gm || 1) * (b.up[side].kami || 1));
+            hurt(b, u, g, 55 * whOf(u) * (u.st.gm || 1) * (b.up[side].kami || 1));
           boom(b, u, 1);
           return;
         }
@@ -577,13 +580,13 @@ function act(b, u, dt, L) {
       if (t.kind === 'drone') {
         if (u.cd <= 0) {
           if (R() < (u.st.acc + 0.05 + (u.st.ha || 0) + pb(b, u, t)) * (1 - evOf(b, t))) {
-            hurt(b, u, t, 55 * (b.up[side].kami || 1));
+            hurt(b, u, t, 55 * whDr(u) * (b.up[side].kami || 1));
             boom(b, u);
           } else u.cd = 0.8;
         }
       } else {
         if (R() < Math.min(0.95, u.st.acc + 0.3))
-          hurt(b, u, t, 55 * (u.st.gm || 1) * (b.up[side].kami || 1));
+          hurt(b, u, t, 55 * whOf(u) * (u.st.gm || 1) * (b.up[side].kami || 1));
         boom(b, u, 1);
       }
     }
