@@ -1,0 +1,8 @@
+{
+  "appId": "no.dronefabrikken.app",
+  "appName": "Dronefabrikken",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#dfe2d3"
+  }
+}

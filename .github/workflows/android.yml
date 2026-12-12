@@ -1,0 +1,59 @@
+# Bygger en Android-testversjon (APK) av spillet med Capacitor.
+# - På pull requests: APK-en lastes opp som et artefakt på kjøringen.
+# - På main (og når den startes for hånd): APK-en publiseres som
+#   forhåndsutgivelsen «android-test», med en fast nedlastingslenke:
+#   https://github.com/Simenbones-bot/dronwwars/releases/download/android-test/dronefabrikken.apk
+name: Android
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSJONSKODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      # Capacitor-verktøyet krever Node 24. Netlify bygger fortsatt nettsiden med Node 22.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci || npm install
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Bygg APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk dronefabrikken.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dronefabrikken-apk
+          path: dronefabrikken.apk
+      - name: Publiser testversjonen
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-test --cleanup-tag --yes || true
+          gh release create android-test dronefabrikken.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Android-testversjon 1.0.$VERSJONSKODE" \
+            --notes "Testversjon av Dronefabrikken for Android, bygget fra main ($GITHUB_SHA). Last ned dronefabrikken.apk på telefonen og åpne den."
