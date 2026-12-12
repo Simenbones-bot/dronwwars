@@ -3,7 +3,14 @@
  * funksjonene som tegner hele grensesnittet på nytt.
  */
 
-import { check, limits, renderFabSide, renderForce, renderOrders } from '../fabrikk/fabrikk.js';
+import {
+  check,
+  limits,
+  nextStep,
+  renderFabSide,
+  renderForce,
+  renderOrders,
+} from '../fabrikk/fabrikk.js';
 import { canBuy, renderResearch, renderSyn } from '../forskning/forskning.js';
 import { renderAch } from '../forskning/utmerkelser.js';
 import { TI } from '../grafikk/ikoner.js';
@@ -74,6 +81,12 @@ export function syncBody() {
   const live = mode === 'run' || mode === 'ending';
   document.body.classList.toggle('live', S.tab === 'kamp' && live);
 }
+/* Hovedknappen: «Start kamp», eller neste steg når ingen droner er bestilt ennå. */
+function goBtn(c, run, blk) {
+  const ns = !run && !blk && nextStep(c);
+  if (ns) return `<button class="go" data-act="tab" data-v="${ns.tab}">${ns.label}</button>`;
+  return `<button class="go" data-act="start" ${c.ok && !run && !blk ? '' : 'disabled'}>${run ? 'Kamp pågår' : 'Start kamp'}</button>`;
+}
 export function renderNav() {
   syncBody();
   $('tabs').innerHTML = TABS.map(
@@ -85,7 +98,7 @@ export function renderNav() {
     run = mode === 'run' || mode === 'ending',
     blk = S.op === ENDLESS && (S.run.over || !!S.run.offer);
   $('res').innerHTML =
-    `<span class="chip ${c.over.c ? 'over' : ''}" title="Budsjett">${fmt(c.t.credits)} / ${fmt(o.budget)} kr</span><span class="chip sec ${c.over.h ? 'over' : ''}" title="Fabrikktid">${c.t.hours} / ${o.hours} t</span><span class="chip sec ${c.over.ch ? 'over' : ''}" title="Avanserte brikker">${c.t.chips} / ${o.chips} brikker</span><button class="go" data-act="start" ${c.ok && !run && !blk ? '' : 'disabled'}>${run ? 'Kamp pågår' : 'Start kamp'}</button>`;
+    `<span class="chip ${c.over.c ? 'over' : ''}" title="Budsjett">${fmt(c.t.credits)} / ${fmt(o.budget)} kr</span><span class="chip sec ${c.over.h ? 'over' : ''}" title="Fabrikktid">${c.t.hours} / ${o.hours} t</span><span class="chip sec ${c.over.ch ? 'over' : ''}" title="Avanserte brikker">${c.t.chips} / ${o.chips} brikker</span>${goBtn(c, run, blk)}`;
 }
 
 export function renderWork() {

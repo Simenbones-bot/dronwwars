@@ -44,6 +44,13 @@ async function spill(navn, oppsett) {
   await p.waitForTimeout(600);
   steg('startsiden lastet');
 
+  // En ny spiller får neste steg på hovedknappen i stedet for en grå «Start kamp».
+  assert.match(
+    await synlig('#res [data-act="tab"][data-v="verksted"]').innerText(),
+    /Bygg en drone/,
+  );
+  steg('hovedknappen viser neste steg');
+
   // Bygg den tomme dronen ferdig i verkstedet.
   await synlig('#tabs [data-v="verksted"]').click();
   for (const [c, k] of [
@@ -142,6 +149,15 @@ async function spill(navn, oppsett) {
   );
   assert.equal(skrog, 'ubl', 'dronen ble ikke en undervannsdrone');
   steg('undervannsdrone i verkstedet');
+
+  // På havkart kan fabrikken bestille sjøminer og patruljebåter.
+  await synlig('#tabs [data-v="fabrikk"]').click();
+  await synlig('[data-act="def"][data-k="mine"][data-v="1"]').click();
+  await synlig('[data-act="def"][data-k="boat"][data-v="1"]').click();
+  const defs = await p.evaluate(() => JSON.parse(localStorage.getItem('dronefabrikken.v1')).defs);
+  assert.equal(defs.mine, 1);
+  assert.equal(defs.boat, 1);
+  steg('sjømine og patruljebåt bestilt');
 
   assert.deepEqual(feil, [], `feil i nettleseren (${navn})`);
   await browser.close();

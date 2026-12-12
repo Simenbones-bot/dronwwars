@@ -349,7 +349,7 @@ function coachTick() {
   if (mode === 'run' && B && !RI.replay && !RI.practice && !pickMode) {
     if (!S.tut.cmd && cmdLeft > 0 && B.t > 4 && B.t < 18)
       t = TOUCH
-        ? 'Tips: trykk «Prioriter mål» og så på en fiende. Dronene dine samler ilden der.'
+        ? 'Tips: trykk på mål-knappen og så på en fiende. Dronene dine samler ilden der.'
         : 'Tips: trykk F og klikk på en fiende. Dronene dine samler ilden der.';
     else if (!S.tut.res && B.rq[0].length && B.t > 10 && B.t < 26)
       t = TOUCH

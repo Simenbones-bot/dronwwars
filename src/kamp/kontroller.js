@@ -3,7 +3,7 @@
  * sluttkortet over kartet.
  */
 
-import { check, fleet, noHarm } from '../fabrikk/fabrikk.js';
+import { check, fleet, nextStep, noHarm } from '../fabrikk/fabrikk.js';
 import { resize } from '../grafikk/kart.js';
 import { $, clone, esc, MQ, TOUCH } from '../grensesnitt/hjelpere.js';
 import {
@@ -45,12 +45,14 @@ const lastOp = () => campNo(S.op) === campOps(S.op).length - 1;
 import { S, save } from '../lagring/lagring.js';
 
 let wgBusy = false;
+/** Om «Innstillinger» er åpen, så den holder seg åpen når panelet tegnes på nytt. */
+let setOpen = false;
 export function renderCtrls() {
   const c = check(),
     run = mode === 'run' || mode === 'ending';
   let h = '';
   const sp = `<div class="seg" role="group" aria-label="Fart">${[1, 2, 4].map((v) => `<button data-act="speed" data-v="${v}" aria-pressed="${speed === v}">${v}×</button>`).join('')}</div>`;
-  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div><button class="ghost" data-act="gfx" aria-pressed="${S.gfx === 'enkel'}" title="Enkel grafikk tegner slagmarken med lavere oppløsning og færre partikler, så kampen går jevnere på svake telefoner.">Grafikk: ${S.gfx === 'enkel' ? 'enkel' : 'auto'}</button><button class="ghost" data-act="testall" aria-pressed="${!!S.testAll}" title="Testmodus åpner alle operasjoner i begge kampanjer og alle deler. Fremgangen din beholdes når du skrur den av.">Alle nivåer: ${S.testAll ? 'åpne' : 'vanlig'}</button>`;
+  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div><details class="settings"${setOpen ? ' open' : ''}><summary>Innstillinger</summary><div class="ctrls"><button class="ghost" data-act="gfx" aria-pressed="${S.gfx === 'enkel'}" title="Enkel grafikk tegner slagmarken med lavere oppløsning og færre partikler, så kampen går jevnere på svake telefoner.">Grafikk: ${S.gfx === 'enkel' ? 'enkel' : 'auto'}</button><button class="ghost" data-act="testall" aria-pressed="${!!S.testAll}" title="Testmodus åpner alle operasjoner i begge kampanjer og alle deler. Fremgangen din beholdes når du skrur den av.">Alle nivåer: ${S.testAll ? 'åpne' : 'vanlig'}</button></div></details>`;
   if (run) {
     h += `<button class="go alt" data-act="pause" ${mode === 'ending' ? 'disabled' : ''}>${paused ? 'Fortsett' : 'Pause'}</button><div id="cmds"></div>${sp}<button class="ghost" data-act="skip" ${mode === 'ending' ? 'disabled' : ''}><span class="lg">Hopp til resultatet</span><span class="sh">Hopp over</span></button>${extra}`;
     if (RI.label) h += `<p class="muted" style="margin:0">${esc(RI.label)}</p>`;
@@ -61,7 +63,10 @@ export function renderCtrls() {
       h += `<p style="margin:0;color:var(--blue);font-weight:600">Velg en forsterkning i operasjonskortet før neste runde.</p>`;
     else {
       h += planPick();
-      h += `<button class="go" data-act="start" ${c.ok ? '' : 'disabled'}>${mode === 'done' ? 'Ny kamp' : 'Start kamp'}</button>`;
+      const ns = nextStep(c);
+      h += ns
+        ? `<button class="go" data-act="tab" data-v="${ns.tab}">${ns.label}</button>`
+        : `<button class="go" data-act="start" ${c.ok ? '' : 'disabled'}>${mode === 'done' ? 'Ny kamp' : 'Start kamp'}</button>`;
       if (!c.ok)
         h += `<p class="warn" style="margin:0">${c.lk ? esc(c.lk) : c.rv ? 'Dagens regel: ' + esc(c.rv) : c.t.drones ? 'Styrken er over grensene. Juster i fabrikken.' : 'Fabrikken har ingen droner i ordre.'}</p>`;
       else if (noHarm(fleet())) h += `<p class="warn" style="margin:0">${esc(noHarm(fleet()))}</p>`;
@@ -77,6 +82,8 @@ export function renderCtrls() {
       h += `<p class="muted" style="margin:0">Krigsspill tester oppsettet mot den forventede trusselen uten å bruke opp styrken. I kamp har du ${cmdMax()} ordrer.</p>`;
   }
   $('ctrls').innerHTML = h;
+  const st = $('ctrls').querySelector('.settings');
+  if (st) st.addEventListener('toggle', () => (setOpen = st.open));
   setCmdKey('');
   if (run) renderCmds();
   else sideCtl(false);

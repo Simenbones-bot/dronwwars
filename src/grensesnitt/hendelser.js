@@ -3,6 +3,7 @@
  * lytter på document avgjør hva som skal skje.
  */
 
+import { ALLDEF } from '../fabrikk/forsvar.js';
 import {
   check,
   limits,
@@ -215,7 +216,7 @@ document.addEventListener('click', (e) => {
   } else if (a === 'def') {
     snap();
     const k = t.dataset.k;
-    S.defs[k] = Math.max(0, Math.min(2, (S.defs[k] || 0) + +t.dataset.v));
+    S.defs[k] = Math.max(0, Math.min(ALLDEF[k].max || 2, (S.defs[k] || 0) + +t.dataset.v));
     changed();
   } else if (a === 'topp') {
     S.test.opp = t.dataset.v;

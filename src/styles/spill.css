@@ -594,6 +594,18 @@ h1 {
   display: grid;
   gap: 8px;
 }
+/* Sjeldne valg (grafikk, testmodus) ligger bak «Innstillinger». */
+.settings summary {
+  cursor: pointer;
+  padding: 10px 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  color: var(--mute);
+  font-size: 14px;
+}
+.settings[open] summary {
+  padding-bottom: 6px;
+}
 .muted {
   color: var(--mute);
   font-size: 14px;
@@ -2873,7 +2885,8 @@ body.dragging * {
   body.live .ctrls .duo {
     display: contents;
   }
-  body.live .ctrls [data-act='fs'] {
+  body.live .ctrls [data-act='fs'],
+  body.live .ctrls .settings {
     display: none;
   }
   body.live .ctrls > p {

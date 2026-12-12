@@ -360,6 +360,7 @@ function drawShadow(u) {
 }
 function lights(list, t) {
   for (const u of list) {
+    if (u.mine) continue;
     if (u.kind !== 'drone' && !u.parked) {
       ctx.fillStyle = 'rgba(255,214,120,.85)';
       ctx.beginPath();
@@ -570,6 +571,62 @@ function drawBase(dir, col, t) {
 function drawDef(u, dir, col) {
   const L = 1 / K,
     ink = C.ink;
+  if (u.type === 'mine') {
+    // Sjømine rett under overflaten: mørk kule med horn
+    ctx.globalAlpha = 0.75;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.2 * L;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.047;
+      ctx.moveTo(Math.cos(a) * 3, Math.sin(a) * 3);
+      ctx.lineTo(Math.cos(a) * 6, Math.sin(a) * 6);
+    }
+    ctx.stroke();
+    ctx.fillStyle = C.carbon;
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, 6.29);
+    ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.6, 0, 6.29);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    return;
+  }
+  if (u.type === 'boat') {
+    // Patruljebåt sett ovenfra: skrog med spiss baug i fartsretningen, kanon foran
+    const v = u.vd || dir;
+    ctx.fillStyle = rgba('panel', 0.35);
+    ctx.beginPath();
+    ctx.ellipse(-v * 16, 0, 12, 4, 0, 0, 6.29);
+    ctx.fill();
+    ctx.fillStyle = C.metal;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.1 * L;
+    ctx.beginPath();
+    ctx.moveTo(-v * 15, -5);
+    ctx.lineTo(v * 8, -5);
+    ctx.lineTo(v * 16, 0);
+    ctx.lineTo(v * 8, 5);
+    ctx.lineTo(-v * 15, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    box(-v * 6 - 4, -3, 8, 6, col, ink);
+    const a = aimOf(u, v);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.6 * L;
+    ctx.beginPath();
+    ctx.moveTo(v * 7, 0);
+    ctx.lineTo(v * 7 + Math.cos(a) * 7, Math.sin(a) * 7);
+    ctx.stroke();
+    ctx.fillStyle = C.carbon;
+    ctx.beginPath();
+    ctx.arc(v * 7, 0, 2.2, 0, 6.29);
+    ctx.fill();
+    return;
+  }
   if (u.type === 'asw') {
     // Sonarbøye med dypvannsbomber på en liten flåte
     ctx.fillStyle = rgba('panel', 0.35);
@@ -761,7 +818,7 @@ export function draw() {
     return;
   }
   for (const u of B.u) {
-    if (!u.alive) continue;
+    if (!u.alive || u.mine) continue;
     if (u.kind === 'def') {
       if (u.type === 'ew') {
         ring(u.x, u.y, DEF.ew.jam, side[u.side], true, 0.45);
@@ -774,7 +831,9 @@ export function draw() {
     }
   }
   if (B.port) for (const p of B.port) drawPort(p, side[p.side]);
-  for (const u of B.u) if (u.alive && u.kind !== 'drone') drawGround(u, side[u.side], t, true);
+  // Fiendens sjøminer er skjult til de smeller.
+  for (const u of B.u)
+    if (u.alive && u.kind !== 'drone' && !(u.mine && u.side)) drawGround(u, side[u.side], t, true);
   const ds = B.u.filter((u) => u.alive && u.kind === 'drone');
   ctx.lineWidth = 0.7 / K;
   for (const u of ds)
@@ -899,7 +958,7 @@ function drawRest() {
     { map: op().map },
   );
   for (const u of pre.u)
-    if (u.kind === 'def') {
+    if (u.kind === 'def' && !u.mine) {
       if (u.type === 'ew') ring(u.x, u.y, DEF.ew.jam, side[u.side], true, 0.45);
       else ring(u.x, u.y, ALLDEF[u.type].rng, side[u.side], true, 0.16);
     }
@@ -985,7 +1044,8 @@ function drawRest() {
       W * 0.83,
       H - 28,
     );
-  for (const u of pre.u) if (u.kind !== 'drone') drawGround(u, side[u.side], 0, false);
+  for (const u of pre.u)
+    if (u.kind !== 'drone' && !(u.mine && u.side)) drawGround(u, side[u.side], 0, false);
   let n = 0,
     ns = 0;
   const tot = F.designs.reduce((a, d) => a + d.count, 0),
