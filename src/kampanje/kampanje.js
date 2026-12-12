@@ -32,7 +32,10 @@ export const isCamp = (i) => i < FREE || isC2(i);
 export const campOps = (i) => (isC2(i) ? OPS2 : OPS);
 export const campNo = (i) => (isC2(i) ? i - C2 : i);
 /** Om operasjon i er åpnet. */
-export const opOpen = (i) => (isC2(i) ? i - C2 < (S.unlocked2 || 0) : i >= FREE || i < S.unlocked);
+// Testmodus (S.testAll): alle operasjoner i begge kampanjer og alle deler er åpne.
+// Vanlig fremgang (S.unlocked, S.unlocked2) endres ikke, så den kan skrus av igjen.
+export const opOpen = (i) =>
+  S.testAll || (isC2(i) ? i - C2 < (S.unlocked2 || 0) : i >= FREE || i < S.unlocked);
 export const DIFF = ['Lett', 'Normal', 'Krevende'];
 const FOES = ['Grensepatrulje', 'Svermen', 'Jernveggen', 'Støyveggen', 'Festningen', 'Speilet'];
 const SIZES = [
@@ -350,7 +353,8 @@ export function enemy() {
 }
 /* Hvor langt spilleren har kommet, for delene som låses opp. Dagens oppdrag er
    likt for alle, så der er alle deler åpne. */
-export const partLvl = () => (S.allParts || S.op === DAILY || isC2(S.op) ? 99 : S.unlocked);
+export const partLvl = () =>
+  S.allParts || S.testAll || S.op === DAILY || isC2(S.op) ? 99 : S.unlocked;
 /** Teksten som sier hva som låser opp en del. */
 export const unlockTxt = (lvl) =>
   'Låses opp når du vinner ' + (OPS[lvl - 2] ? '«' + OPS[lvl - 2].n + '»' : 'kampanjen');
@@ -394,14 +398,14 @@ export const starTxt = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 export function renderPips() {
   let h = OPS.map(
     (o, i) =>
-      `<button class="pip ${S.won[i] ? 'won' : ''} ${i === S.op ? 'cur' : ''}" data-act="op" data-i="${i}" ${i < S.unlocked ? '' : 'disabled'} title="${esc(o.n)}${S.stars[i] ? ' · ' + S.stars[i] + ' av 3 stjerner' : ''}"><b>${i + 1}</b><span class="lbl">${esc(o.n)}</span>${S.stars[i] ? `<span class="st">${starTxt(S.stars[i])}</span>` : ''}</button>`,
+      `<button class="pip ${S.won[i] ? 'won' : ''} ${i === S.op ? 'cur' : ''}" data-act="op" data-i="${i}" ${opOpen(i) ? '' : 'disabled'} title="${esc(o.n)}${S.stars[i] ? ' · ' + S.stars[i] + ' av 3 stjerner' : ''}"><b>${i + 1}</b><span class="lbl">${esc(o.n)}</span>${S.stars[i] ? `<span class="st">${starTxt(S.stars[i])}</span>` : ''}</button>`,
   ).join('');
-  if (S.unlocked2)
+  if (S.unlocked2 || S.testAll)
     h +=
       '<span class="pipsep" aria-hidden="true">Kampanje 2</span>' +
       OPS2.map((o, j) => {
         const i = C2 + j;
-        return `<button class="pip c2 ${S.won[i] ? 'won' : ''} ${i === S.op ? 'cur' : ''}" data-act="op" data-i="${i}" ${j < S.unlocked2 ? '' : 'disabled'} title="Kampanje 2: ${esc(o.n)}${S.stars[i] ? ' · ' + S.stars[i] + ' av 3 stjerner' : ''}"><b>${j + 1}</b><span class="lbl">${esc(o.n)}</span>${S.stars[i] ? `<span class="st">${starTxt(S.stars[i])}</span>` : ''}</button>`;
+        return `<button class="pip c2 ${S.won[i] ? 'won' : ''} ${i === S.op ? 'cur' : ''}" data-act="op" data-i="${i}" ${opOpen(i) ? '' : 'disabled'} title="Kampanje 2: ${esc(o.n)}${S.stars[i] ? ' · ' + S.stars[i] + ' av 3 stjerner' : ''}"><b>${j + 1}</b><span class="lbl">${esc(o.n)}</span>${S.stars[i] ? `<span class="st">${starTxt(S.stars[i])}</span>` : ''}</button>`;
       }).join('');
   h += `<button class="pip free ${S.op === FREE ? 'cur' : ''}" data-act="op" data-i="${FREE}" title="Fri kamp"><b>F</b><span class="lbl">Fri kamp</span></button>`;
   h += `<button class="pip free ${S.op === ENDLESS ? 'cur' : ''}" data-act="op" data-i="${ENDLESS}" title="Fremstøt${S.run.best ? ' · rekord ' + S.run.best + ' runder' : ''}"><b>∞</b><span class="lbl">Fremstøt${S.run.best ? ' · ' + S.run.best : ''}</span></button>`;

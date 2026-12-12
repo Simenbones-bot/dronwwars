@@ -34,6 +34,11 @@ function start() {
     navigator.storage.persist().catch(() => {});
   } catch (e) {}
   migrate();
+  // ?test=1 i adressen skrur på testmodus (alle nivåer åpne), ?test=0 skrur den av.
+  try {
+    const t = new URLSearchParams(location.search).get('test');
+    if (t != null) S.testAll = t !== '0';
+  } catch (e) {}
   enemy();
   setTimeout(() => {
     discover();

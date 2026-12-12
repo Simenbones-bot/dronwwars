@@ -383,6 +383,16 @@ document.addEventListener('click', (e) => {
         ? 'Sikker? Trykk igjen for å tilbakestille'
         : 'Sikker? Klikk igjen for å tilbakestille';
     }
+  } else if (a === 'testall') {
+    S.testAll = !S.testAll;
+    save();
+    renderAll();
+    toast(
+      S.testAll ? 'Alle nivåer er åpne' : 'Vanlige nivåer',
+      S.testAll
+        ? 'Testmodus: alle operasjoner i begge kampanjer og alle deler er åpne.'
+        : 'Bare nivåene du har spilt deg fram til er åpne igjen.',
+    );
   } else if (a === 'gfx') {
     S.gfx = S.gfx === 'enkel' ? 'auto' : 'enkel';
     // Tilbake til «auto» prøver full oppløsning igjen.
