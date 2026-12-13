@@ -3,6 +3,7 @@
  * ordrer og reserve, HUD, effekter og hva som skjer når kampen er over.
  */
 
+import { record } from '../verksted/versjoner.js';
 import { check, fleet, limits, renderFabSide, renderOrders } from '../fabrikk/fabrikk.js';
 import { ALLDEF } from '../fabrikk/forsvar.js';
 import { award, checkAch } from '../forskning/utmerkelser.js';
@@ -513,6 +514,8 @@ function done() {
         d.rec.b++;
         d.rec.k += st.kills;
         d.rec.l += st.lost;
+        // Versjonen (Mk) designet kjempet som, til verkstedet og etterrapporten.
+        fd.mk = record(d, st, win).mk;
       }
     });
     if (RI.mode === 'camp' && isCamp(S.op)) {

@@ -11,6 +11,8 @@ import { WX } from './vaer.js';
 import { op, PLANNAVN } from '../kampanje/kampanje.js';
 import { BEATS, COUNTER, planOf } from './simulering.js';
 import { role } from '../verksted/verksted.js';
+import { mkTxt, verdict } from '../verksted/versjoner.js';
+import { S } from '../lagring/lagring.js';
 
 function lessons() {
   const me = B.st[0],
@@ -118,6 +120,20 @@ function finding() {
   if (!cross || cross.t < 3) return `${who(end)} hadde overtaket hele kampen`;
   return `${who(end)} tok overtaket etter ${mmss(cross.t)}`;
 }
+/** Hvordan nye versjoner av designene gjorde det, for design som nettopp fikk en ny Mk. */
+function verLines() {
+  if (RI.replay || RI.practice) return '';
+  const L = [];
+  for (const fd of B.fleets[0].designs) {
+    const d = S.designs[fd.src];
+    if (!fd.mk || fd.mk < 2 || !d || d.name !== fd.name) continue;
+    const v = verdict(d);
+    if (v) L.push(`${d.name}: ${v}`);
+  }
+  return L.length
+    ? `<h3 style="font-size:18px;margin:14px 0 6px">Versjoner</h3><ul class="lessons">${L.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
+    : '';
+}
 export function renderReport() {
   if (!B || !B.res) {
     $('reportCard').innerHTML =
@@ -150,7 +166,7 @@ export function renderReport() {
     st.designs
       .map((d, i) => {
         const m = F.designs[i].m;
-        return `<tr class="${cls}"><td><div>${droneSVG(m, col)}<span>${esc(d.name)} <span class="muted">${esc(role(m).toLowerCase())}</span></span></div></td><td>${d.built}</td><td>${d.lost}</td><td>${d.used}</td><td>${d.ret}</td><td>${Math.round(d.jam)}</td><td>${d.kills}</td><td>${fmt(d.dmg)}</td><td>${d.kills ? fmt((d.cost * (d.lost + d.used)) / d.kills) : '–'}</td></tr>`;
+        return `<tr class="${cls}"><td><div>${droneSVG(m, col)}<span>${esc(d.name)}${F.designs[i].mk ? ' ' + mkTxt(F.designs[i].mk) : ''} <span class="muted">${esc(role(m).toLowerCase())}</span></span></div></td><td>${d.built}</td><td>${d.lost}</td><td>${d.used}</td><td>${d.ret}</td><td>${Math.round(d.jam)}</td><td>${d.kills}</td><td>${fmt(d.dmg)}</td><td>${d.kills ? fmt((d.cost * (d.lost + d.used)) / d.kills) : '–'}</td></tr>`;
       })
       .join('') +
     Object.keys(st.defs)
@@ -180,7 +196,7 @@ export function renderReport() {
   <div class="fig"><div class="num">${Math.round(r.base[0] * 100)} / ${Math.round(r.base[1] * 100)} %</div><span>Basene, deg / fiende</span></div></div></div>
   <div><h3 style="font-size:22px;margin-bottom:10px">Lærdom</h3><ul class="lessons">${lessons()
     .map((l) => `<li>${esc(l)}</li>`)
-    .join('')}</ul></div></div>
+    .join('')}</ul>${verLines()}</div></div>
   <div class="chartbox"><h3>${esc(finding())}</h3><p class="muted" style="margin:2px 0 0">Verdien av styrken hver side hadde igjen, i luften, i kø og på bakken. Stiplede linjer er ordrer og reserver: blå er dine, røde er fiendens.</p><div class="chart" id="chart"></div></div>
   <div class="scroll"><table><thead><tr><th>Enhet</th><th>Bygd</th><th>Tapt</th><th>Brukt</th><th>Hjem</th><th>Jammet s</th><th>Drap</th><th>Skade</th><th>Kr per drap</th></tr></thead><tbody>${rows(me, B.fleets[0], 'me', 'var(--blue)')}${rows(foe, B.fleets[1], 'foe', 'var(--red)')}</tbody></table></div>
   <p class="muted" style="margin:8px 0 0">Brukt betyr at kamikazedronen detonerte. Hjem betyr avskjærere og bombefly som returnerte tomme. Kr per drap regner tapt og brukt materiell.</p>

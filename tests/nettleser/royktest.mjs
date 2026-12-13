@@ -121,6 +121,13 @@ async function spill(navn, oppsett) {
   const res = await p.evaluate(() => JSON.parse(localStorage.getItem('dronefabrikken.v1')).last);
   assert.ok(res, 'kampen lagret ikke noe resultat');
   steg('kampen er ferdig');
+  // Kampen føres inn på dronens første versjon (Mk I).
+  const ver = await p.evaluate(
+    () => JSON.parse(localStorage.getItem('dronefabrikken.v1')).designs[0].ver,
+  );
+  assert.equal(ver && ver.length && ver[0].mk, 1, 'kampen ble ikke ført på Mk I');
+  assert.equal(ver[0].b, 1);
+  steg('kampen er ført på Mk I');
 
   // Etterrapporten og de andre fanene skal tegnes uten feil.
   for (const t of ['rapport', 'forskning', 'verksted', 'fabrikk', 'kamp']) {
@@ -128,6 +135,14 @@ async function spill(navn, oppsett) {
     await p.waitForTimeout(150);
   }
   steg('alle faner tegnet');
+
+  // Endres delene etter en kamp, blir neste kamp Mk II.
+  await synlig('#tabs [data-v="verksted"]').click();
+  assert.ok(await synlig('.vers').isVisible(), 'versjonene vises ikke i verkstedet');
+  await synlig('[data-act="tcat"][data-c="motor"]').click();
+  await synlig('.part[data-c="motor"][data-k="std"]').click();
+  assert.match(await synlig('.dcard[aria-pressed="true"] .mk').innerText(), /Mk II/);
+  steg('ny versjon etter endring');
 
   // Lag en kode av fremgangen og les den inn igjen.
   await p.locator('.savebox summary').click();

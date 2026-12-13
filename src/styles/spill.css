@@ -1668,6 +1668,38 @@ body.dragging * {
   color: var(--mute);
   margin: 0 0 5px;
 }
+/* Versjoner av et design (Mk I, Mk II …) i verkstedet. */
+.dcard .mk,
+.vers .cur th {
+  color: var(--blue);
+  font-weight: 600;
+}
+.dcard .mk {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.vers {
+  margin-top: 12px;
+}
+.vers .vd {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.vers table {
+  font-size: 13px;
+}
+.vers th,
+.vers td {
+  padding: 4px 6px;
+  text-align: right;
+}
+.vers th:first-child {
+  text-align: left;
+}
+.vers p.muted {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
 .opts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));

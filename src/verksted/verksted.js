@@ -21,6 +21,7 @@ import { WX } from '../kamp/vaer.js';
 import { curWx, isC2, partLvl, unlockTxt } from '../kampanje/kampanje.js';
 import { tut } from '../kampanje/skole.js';
 import { HIST, S, snap } from '../lagring/lagring.js';
+import { mkNow, mkTxt, verdict } from './versjoner.js';
 import {
   ADD,
   addsOf,
@@ -478,7 +479,7 @@ export function renderLib() {
   let h = S.designs
     .map((d, i) => {
       const st = stats(d.m);
-      return `<button class="dcard" data-act="sel" data-i="${i}" aria-pressed="${i === S.sel}">${droneSVG(d.m, 'var(--blue)')}<div><div class="nm">${esc(d.name)}</div><small>${role(d.m)}</small><small>${st.cost} kr · ${st.time} t${st.chips ? ' · ' + st.chips + ' brikke' + (st.chips > 1 ? 'r' : '') : ''}${d.count ? ` · <span class="inord">${d.count} i ordre</span>` : ''}</small>${d.rec && d.rec.b ? `<small>${d.rec.k} drap i ${d.rec.b} ${d.rec.b === 1 ? 'kamp' : 'kamper'}</small>` : ''}${synOf(
+      return `<button class="dcard" data-act="sel" data-i="${i}" aria-pressed="${i === S.sel}">${droneSVG(d.m, 'var(--blue)')}<div><div class="nm">${esc(d.name)}${d.ver ? ` <span class="mk">${mkTxt(mkNow(d))}</span>` : ''}</div><small>${role(d.m)}</small><small>${st.cost} kr · ${st.time} t${st.chips ? ' · ' + st.chips + ' brikke' + (st.chips > 1 ? 'r' : '') : ''}${d.count ? ` · <span class="inord">${d.count} i ordre</span>` : ''}</small>${d.rec && d.rec.b ? `<small>${d.rec.k} drap i ${d.rec.b} ${d.rec.b === 1 ? 'kamp' : 'kamper'}</small>` : ''}${synOf(
         d.m,
       )
         .map((x) => `<small class="syntag">★ ${x.n}</small>`)
@@ -497,6 +498,27 @@ export function renderLib() {
       },
     ).join('')}</div></div>`;
   $('lib').innerHTML = h;
+}
+/** Versjonene av designet med tallene fra kampene, nyeste først. */
+function verHtml(d) {
+  const v = (d.ver || []).filter((x) => x.b);
+  if (!v.length) return '';
+  const nu = mkNow(d),
+    f1 = (x) => (Math.round(x * 10) / 10).toString().replace('.', ','),
+    vd = verdict(d);
+  const rows = v
+    .slice()
+    .reverse()
+    .map(
+      (x) =>
+        `<tr${x.mk === nu ? ' class="cur"' : ''}><th scope="row">${mkTxt(x.mk)}</th><td>${x.b}</td><td>${x.w == null ? '–' : x.w}</td><td>${f1(x.k / x.b)}</td><td>${f1(x.l / x.b)}</td><td>${x.kr == null || !x.k ? '–' : fmt(Math.round(x.kr / x.k))}</td></tr>`,
+    )
+    .join('');
+  const ny =
+    nu > v[v.length - 1].mk
+      ? `<p class="muted">Du har endret delene. Neste kamp blir ${mkTxt(nu)}, så du kan se om endringen hjalp.</p>`
+      : '';
+  return `<div class="mod vers"><h3>Versjoner</h3>${vd ? `<p class="vd">${esc(vd)}</p>` : ''}<div class="scroll"><table><thead><tr><th>Versjon</th><th>Kamper</th><th>Seire</th><th title="Ødelagte mål per kamp">Mål/kamp</th><th title="Tapte droner per kamp">Tap/kamp</th><th title="Kroner tapt per ødelagt mål">Kr/mål</th></tr></thead><tbody>${rows}</tbody></table></div>${ny}</div>`;
 }
 export function renderEditor() {
   if (S.sel >= S.designs.length) S.sel = 0;
@@ -601,6 +623,7 @@ export function renderEditor() {
   if (S.designs.length > 1)
     h += `<label class="cmp">Sammenlign med <select id="cmp"><option value="-1">ingen</option>${S.designs.map((x, i) => (i === S.sel ? '' : `<option value="${i}" ${i === S.cmp ? 'selected' : ''}>${esc(x.name)}</option>`)).join('')}</select></label>`;
   const H2 = hints(d, st);
+  h += verHtml(d);
   h += `<ul class="hints">${H2.length ? H2.map((x) => `<li>${esc(x)}</li>`).join('') : '<li class="ok">Ingen åpenbare svakheter. Prøv den i testbanen under.</li>'}</ul>`;
   if (!d.m.weapon)
     h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">Velg last først. Ordren avhenger av hva dronen bærer.</p></div>`;

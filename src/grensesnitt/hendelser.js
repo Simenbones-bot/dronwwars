@@ -154,6 +154,7 @@ document.addEventListener('click', (e) => {
     c.name = uniqueName(d.name);
     c.count = 0;
     delete c.rec;
+    delete c.ver;
     S.designs.splice(S.sel + 1, 0, c);
     S.cmp = S.sel;
     S.sel = S.sel + 1;
