@@ -133,6 +133,9 @@ export function battle(blue, red, seed, opt) {
   }
   // Plan og formasjon legges bare til når kampen har plan, så tilstanden til
   // gamle kamper (og motortesten) er uendret.
+  // Dødskartet i etterrapporten: hvor droner og forsvar falt. Bare med opt.spor,
+  // så tilstanden i motortesten er som før.
+  if (opt.spor) b.dd = [];
   if (opt.plan) {
     b.form = [null, null];
     b.plan = [opt.plan[0] || null, opt.plan[1] || null];
@@ -277,6 +280,19 @@ export function battle(blue, red, seed, opt) {
   });
   trace(b);
   return b;
+}
+/** Fører et tap inn på dødskartet: sted, side, design og hva som tok det. */
+function spor(b, u, aw) {
+  b.dd.push({
+    t: Math.round(b.t * 10) / 10,
+    x: Math.round(u.x),
+    y: Math.round(u.y),
+    s: u.side,
+    k: u.kind,
+    di: u.kind === 'drone' ? u.di : -1,
+    ty: u.kind === 'def' ? u.type : '',
+    aw,
+  });
 }
 function nm(b, u) {
   return u.kind === 'drone'
@@ -424,6 +440,7 @@ function hurt(b, src, t, amt) {
     });
     if (t.kind === 'drone') b.st[t.side].designs[t.di].lost++;
     else if (t.kind === 'def') b.st[t.side].defs[t.type].lost++;
+    if (b.dd) spor(b, t, src.kind === 'drone' ? src.wp : src.type || 'base');
   }
 }
 function move(b, u, tx, ty, dt, mult) {
@@ -819,6 +836,7 @@ function subAct(b, u, dt, L) {
     b.st[side].designs[u.di].bat++;
     b.st[side].designs[u.di].lost++;
     b.ev.push({ t: b.t, k: 'bat', s: side, v: nm(b, u) });
+    if (b.dd) spor(b, u, 'bat');
     return;
   }
   if (u.cd > 0) u.cd -= dt;

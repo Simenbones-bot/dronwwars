@@ -36,6 +36,8 @@ export function record(d, st, win) {
     last = { mk: last ? last.mk + 1 : 1, sig: s, b: 0, w: 0, k: 0, l: 0, kr: 0 };
     d.ver.push(last);
   } else if (last.sig !== s) last.sig = s;
+  // Delene lagres, så testbanen kan kjøre den gamle versjonen mot den nye.
+  last.m = JSON.parse(JSON.stringify(d.m));
   last.b++;
   if (win) last.w++;
   last.k += st.kills;
@@ -46,6 +48,12 @@ export function record(d, st, win) {
   return last;
 }
 
+/** Den siste versjonen som har vært i kamp og har andre deler enn designet nå. */
+export function prevVer(d) {
+  const s = sig(d.m),
+    v = (d.ver || []).filter((x) => x.b && x.m && x.sig !== s);
+  return v.length ? v[v.length - 1] : null;
+}
 /**
  * Sammenligner de to siste versjonene som har vært i kamp. Gir en setning, eller
  * null når det ikke er noe å sammenligne ennå.

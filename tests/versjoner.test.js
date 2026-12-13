@@ -1,7 +1,7 @@
 /** Tester versjonene av et design (Mk I, Mk II …) i src/verksted/versjoner.js. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkNow, mkTxt, record, sig, verdict } from '../src/verksted/versjoner.js';
+import { mkNow, mkTxt, prevVer, record, sig, verdict } from '../src/verksted/versjoner.js';
 
 const m = () => ({
   frame: 'lite',
@@ -45,4 +45,14 @@ test('versjoner: sammenligner de to siste versjonene', () => {
   assert.match(verdict(d), /bare én kamp/);
   record(d, st(3), true);
   assert.match(verdict(d), /Mk II er bedre enn Mk I/);
+});
+
+test('versjoner: forrige versjon til A/B på testbanen', () => {
+  const d = { m: m() };
+  record(d, st(1), false);
+  assert.equal(prevVer(d), null);
+  d.m.link = 'fiber';
+  const p = prevVer(d);
+  assert.equal(p.mk, 1);
+  assert.equal(p.m.link, 'radio');
 });

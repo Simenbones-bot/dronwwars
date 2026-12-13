@@ -11,6 +11,7 @@ import { bopt, curWx, ENDLESS, enemy, op } from '../kampanje/kampanje.js';
 import { S } from '../lagring/lagring.js';
 import { complete, stats } from './deler.js';
 import { role } from './verksted.js';
+import { mkNow, mkTxt, prevVer } from './versjoner.js';
 
 export let TR = null;
 export function setTR(v) {
@@ -43,6 +44,8 @@ export function renderBench() {
   else if (TR && TR.key === benchKey()) {
     const n = TR.n;
     h += `<div class="wdl" role="img" aria-label="${TR.w} seire, ${TR.d} uavgjort, ${TR.l} tap"><i style="width:${(TR.w / n) * 100}%;background:var(--blue)">${TR.w || ''}</i><i style="width:${(TR.d / n) * 100}%;background:var(--mute)">${TR.d || ''}</i><i style="width:${(TR.l / n) * 100}%;background:var(--red)">${TR.l || ''}</i></div><p class="wg">${esc(TR.txt)}</p>`;
+    if (TR.ab)
+      h += `<div class="ab"><div class="abrow"><span>${esc(mkTxt(mkNow(S.designs[S.sel])))}</span><span class="abbar"><i style="width:${(TR.w / n) * 100}%"></i></span><b>${TR.w}</b></div><div class="abrow old"><span>${esc(TR.ab.mk)}</span><span class="abbar"><i style="width:${(TR.ab.w / n) * 100}%"></i></span><b>${TR.ab.w}</b></div><p class="wg">${esc(TR.ab.txt)}</p></div>`;
   }
   h += `</div></div>`;
   $('bench').innerHTML = h;
@@ -88,6 +91,7 @@ export function benchFleets() {
         defs: {},
       },
       E: clone(enemy().fleet),
+      P: prevFleet(d, o),
       na: n,
       opt: bopt(),
       label: `${n} × ${d.name} mot fienden i ${S.op === ENDLESS ? 'fremstøtet' : op().n}`,
@@ -130,6 +134,17 @@ export function benchFleets() {
     label: `${na} × ${d.name} mot ${nb} × ${od.name}`,
   };
 }
+/** Den forrige versjonen av designet med hele budsjettet, til A/B-testen. */
+function prevFleet(d, o) {
+  const pv = prevVer(d);
+  if (!pv || !complete(pv.m)) return null;
+  const n = Math.max(1, maxFit(stats(pv.m), { c: o.budget, h: o.hours, ch: o.chips }));
+  return {
+    mk: pv.mk,
+    n,
+    F: { designs: [{ name: d.name, m: clone(pv.m), order: d.order, count: n }], defs: {} },
+  };
+}
 function benchDesc() {
   const f = benchFleets(),
     w = curWx();
@@ -137,7 +152,8 @@ function benchDesc() {
     f.label +
     (S.test.opp === 'e' ? ', med hele budsjettet på ett design' : ', for samme pris') +
     (w !== 'klar' ? ', i ' + WX[w].n.toLowerCase() : '') +
-    '.'
+    '.' +
+    (f.P ? ` ${mkTxt(f.P.mk)} kjører de samme kampene, så du ser om endringen hjalp.` : '')
   );
 }
 export function runBench() {
@@ -151,11 +167,14 @@ export function runBench() {
   let i = 0,
     w = 0,
     d = 0,
-    l = 0;
+    l = 0,
+    pw = 0;
   const tick = () => {
     for (let k = 0; k < 2 && i < N; k++, i++) {
       const r = run(clone(f.A), clone(f.E), 5003 + i * 197, f.opt).res;
       r.winner === 0 ? w++ : r.winner === 1 ? l++ : d++;
+      // A/B: den forrige versjonen mot samme fiende med samme seed.
+      if (f.P && run(clone(f.P.F), clone(f.E), 5003 + i * 197, f.opt).res.winner === 0) pw++;
     }
     const p = $('tprog');
     if (p) p.textContent = `Tester ${i} av ${N} …`;
@@ -163,12 +182,25 @@ export function runBench() {
     else {
       testBusy = false;
       const nm = S.designs[S.sel].name;
+      const nk = mkTxt(mkNow(S.designs[S.sel]));
       TR = {
         key,
         n: N,
         w,
         d,
         l,
+        ab: f.P
+          ? {
+              mk: mkTxt(f.P.mk),
+              w: pw,
+              txt:
+                w - pw >= 3
+                  ? `${nk} er bedre: ${w} seire mot ${pw} for ${mkTxt(f.P.mk)}.`
+                  : pw - w >= 3
+                    ? `${nk} er dårligere: ${w} seire mot ${pw} for ${mkTxt(f.P.mk)}. Trykk «Angre» i verkstedet for å gå tilbake.`
+                    : `Omtrent likt: ${nk} vinner ${w}, ${mkTxt(f.P.mk)} vinner ${pw}.`,
+            }
+          : null,
         txt:
           w >= 14
             ? `${nm} vinner klart: ${w} av ${N}.`

@@ -43,7 +43,8 @@ import {
   toRest,
 } from '../kamp/kamp.js';
 import { renderCtrls, renderEnd, toggleMenu, wargame } from '../kamp/kontroller.js';
-import { renderReport } from '../kamp/rapport.js';
+import { FIX, renderReport, setDDSEL } from '../kamp/rapport.js';
+import { mkNow, mkTxt } from '../verksted/versjoner.js';
 import { shareDaily } from '../kampanje/dagens.js';
 import { AUG } from '../kampanje/fremstot.js';
 import { goOp, opKey, partLvl, renderOp } from '../kampanje/kampanje.js';
@@ -85,6 +86,30 @@ import {
   uniqueName,
 } from '../verksted/verksted.js';
 
+/** «Prøv en fiks» fra etterrapporten: bytter delen og åpner verkstedet. */
+function tryFix(f) {
+  if (!f) return;
+  if (f.plan) {
+    S.plan = f.plan;
+    save();
+    setTab('kamp');
+    renderAll();
+    toast('Ny plan valgt', 'Planen gjelder fra neste kamp. Du kan bytte den igjen før start.');
+    return;
+  }
+  if (!S.designs[f.i]) return;
+  S.sel = f.i;
+  setTRAYCAT(f.c);
+  setTab('verksted');
+  const d = S.designs[f.i],
+    ok = f.c === 'add' ? addOn(f.k) : equip(f.c, f.k);
+  if (ok)
+    toast(
+      d.name + ' er endret',
+      `Neste kamp blir ${mkTxt(mkNow(d))}. Kjør testbanen for å se den mot ${mkTxt(mkNow(d) - 1)}.`,
+    );
+  renderWork();
+}
 export function changed() {
   S.wgRes = null;
   setDelAsk(-1);
@@ -283,7 +308,11 @@ document.addEventListener('click', (e) => {
     S.wgRes = null;
     renderAll();
     setTab('kamp');
-  } else if (a === 'replay') {
+  } else if (a === 'ddsel') {
+    setDDSEL(i);
+    renderReport();
+  } else if (a === 'fix') tryFix(FIX[i]);
+  else if (a === 'replay') {
     if (replay && mode !== 'run' && mode !== 'ending')
       launchBattle(clone(replay.F), clone(replay.E), replay.seed, clone(replay.info), {
         ...clone(replay.opt),

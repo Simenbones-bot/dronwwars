@@ -136,6 +136,11 @@ async function spill(navn, oppsett) {
   }
   steg('alle faner tegnet');
 
+  // Etterrapporten har et dødskart over hvor dronene falt.
+  await synlig('#tabs [data-v="rapport"]').click();
+  assert.ok(await p.locator('.ddmap svg').count(), 'dødskartet mangler i etterrapporten');
+  steg('dødskart i etterrapporten');
+
   // Endres delene etter en kamp, blir neste kamp Mk II.
   await synlig('#tabs [data-v="verksted"]').click();
   assert.ok(await synlig('.vers').isVisible(), 'versjonene vises ikke i verkstedet');

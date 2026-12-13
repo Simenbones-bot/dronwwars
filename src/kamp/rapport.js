@@ -8,10 +8,11 @@ import { $, esc, fmt, mmss } from '../grensesnitt/hjelpere.js';
 import { B, RI, starsFor } from './kamp.js';
 import { actsHtml } from './kontroller.js';
 import { WX } from './vaer.js';
-import { op, PLANNAVN } from '../kampanje/kampanje.js';
+import { op, partLvl, PLANNAVN } from '../kampanje/kampanje.js';
 import { BEATS, COUNTER, planOf } from './simulering.js';
 import { role } from '../verksted/verksted.js';
-import { mkTxt, verdict } from '../verksted/versjoner.js';
+import { mkTxt, sig, verdict } from '../verksted/versjoner.js';
+import { ADD, addsOf, isSub, needLvl, nSlots, part } from '../verksted/deler.js';
 import { S } from '../lagring/lagring.js';
 
 function lessons() {
@@ -22,23 +23,26 @@ function lessons() {
   const p0 = planOf(B, 0),
     p1 = planOf(B, 1);
   if (p0 && p1 && BEATS[p1] === p0)
-    L.push(
+    L.push([
       `Fienden valgte ${PLANNAVN[p1][0].toLowerCase()}, som slår ${PLANNAVN[p0][0].toLowerCase()}. ${PLANNAVN[COUNTER[p1]][0]} slår ${PLANNAVN[p1][0].toLowerCase()}, og en formasjon på flanken kan redde en plan som ikke passet.`,
-    );
+      { plan: COUNTER[p1] },
+    ]);
   else if (p0 && p1 && BEATS[p0] === p1)
     L.push(
       `Planen din, ${PLANNAVN[p0][0].toLowerCase()}, slo fiendens ${PLANNAVN[p1][0].toLowerCase()}. Dronene dine traff bedre i kampene mellom droner.`,
     );
   const jam = me.designs.reduce((a, d) => a + d.jam, 0);
   if (jam > 8)
-    L.push(
+    L.push([
       `Radiostyrte droner var jammet i til sammen ${Math.round(jam)} sekunder. Fiber eller autonom styring tåler jamming, men koster mer.`,
-    );
+      fixPart(worst('jam'), 'link', ['fiber', 'auto']),
+    ]);
   const bat = me.designs.reduce((a, d) => a + d.bat, 0);
   if (bat)
-    L.push(
+    L.push([
       `${bat} droner gikk tom for batteri. Tunge design med svak motor har kort flytid. Logistikk teller.`,
-    );
+      fixAdd(worst('bat'), 'bat'),
+    ]);
   if (foe.defs.area.kills >= 4)
     L.push(
       `Fiendens områdeluftvern tok ${foe.defs.area.kills} droner. Tette svermer er sårbare for sprengladninger.`,
@@ -58,9 +62,10 @@ function lessons() {
     );
   const bmb = me.designs.filter((d, i) => F.designs[i].m.weapon === 'bomb' && d.built >= 2);
   if (bmb.length && bmb.every((d) => !d.dmg))
-    L.push(
+    L.push([
       'Bombeflyene nådde aldri frem til målene. Mett luftvernet med billige kamikaze først, eller gi dem fiberstyring mot EK-master.',
-    );
+      fixPart(me.designs.indexOf(bmb[0]), 'link', ['fiber']),
+    ]);
   const eb = B.ev.filter(
     (e) => e.k === 'kill' && e.s === 1 && e.aw === 'bomb' && e.vk === 'def',
   ).length;
@@ -68,6 +73,22 @@ function lessons() {
     L.push(
       `Fiendens bombefly slo ut ${eb} av forsvarsverkene dine. Jaktdroner og avskjærere tar dem før de når frem.`,
     );
+  // Design som ble skutt ned av fiendens droner uten å ha panser.
+  if (B.dd) {
+    const av = {};
+    for (const x of B.dd)
+      if (x.s === 0 && x.k === 'drone' && ['mg', 'intc'].includes(x.aw))
+        av[x.di] = (av[x.di] || 0) + 1;
+    const di = Object.keys(av)
+      .map(Number)
+      .filter((i) => av[i] >= 4 && F.designs[i] && F.designs[i].m.armor === 'none')
+      .sort((a, b) => av[b] - av[a])[0];
+    if (di != null)
+      L.push([
+        `Fiendens kanoner og avskjærere skjøt ned ${av[di]} ${me.designs[di].name}. Lett panser gjør dem tøffere for litt mer vekt.`,
+        fixPart(di, 'armor', ['light']),
+      ]);
+  }
   const ml = B.res.lostValue[0],
     fl = B.res.lostValue[1];
   if (ml > fl * 1.8 && fl > 0)
@@ -98,7 +119,62 @@ function lessons() {
       `${idle.map((d) => d.name).join(' og ')} gjorde ingen skade. Se på ordre, sensor og styring.`,
     );
   if (!L.length) L.push('Jevn kamp. Se tabellen for hvilke design som bar seieren.');
-  return L.slice(0, 5);
+  return L.slice(0, 5).map((x) => (Array.isArray(x) ? x : [x, null]));
+}
+/** Designet (indeks i kampen) med mest av et tall, for eksempel jammet tid. */
+function worst(k) {
+  const D = B.st[0].designs;
+  let bi = -1;
+  D.forEach((d, i) => {
+    if (d[k] > 0 && (bi < 0 || d[k] > D[bi][k])) bi = i;
+  });
+  return bi;
+}
+/** Designet i verkstedet som kjempet som nr. i, hvis det fortsatt er likt. */
+function liveDesign(i) {
+  if (RI.replay || RI.practice || i < 0) return -1;
+  const fd = B.fleets[0].designs[i],
+    d = fd && S.designs[fd.src];
+  return d && d.name === fd.name && sig(d.m) === sig(fd.m) ? fd.src : -1;
+}
+/** Forslag om å bytte en del: den første som er åpen og ikke montert alt. */
+function fixPart(i, c, ks) {
+  const j = liveDesign(i);
+  if (j < 0) return null;
+  const d = S.designs[j];
+  if (isSub(d.m)) return null;
+  const k = ks.find((k) => d.m[c] !== k && needLvl(c, k) <= partLvl());
+  return k ? { i: j, c, k } : null;
+}
+/** Forslag om en tilleggsdel, når det er et ledig festepunkt. */
+function fixAdd(i, k) {
+  const j = liveDesign(i);
+  if (j < 0) return null;
+  const d = S.designs[j],
+    a = addsOf(d.m);
+  if (isSub(d.m) || a.length >= nSlots(d.m.frame) || a.filter((x) => x === k).length >= 2)
+    return null;
+  return needLvl('add', k) <= partLvl() ? { i: j, c: 'add', k } : null;
+}
+const FIXNAVN = {
+  'link.fiber': 'fiberstyring',
+  'link.auto': 'autonom styring',
+  'armor.light': 'lett panser',
+  'add.bat': 'ekstra batteri',
+};
+/** Teksten på knappen for et forslag. */
+function fixTxt(f) {
+  if (f.plan) return `Bruk «${PLANNAVN[f.plan][0]}» neste gang`;
+  const d = S.designs[f.i],
+    n = FIXNAVN[f.c + '.' + f.k] || (f.c === 'add' ? ADD[f.k].n : part(f.c, f.k).n).toLowerCase();
+  return `Prøv ${n} på ${d.name}`;
+}
+/** Knappen som gjør forslaget. Lagres i FIX, så klikket vet hva som skal skje. */
+export let FIX = [];
+function fixBtn(f) {
+  if (!f) return '';
+  FIX.push(f);
+  return `<button class="ghost sm fix" data-act="fix" data-i="${FIX.length - 1}">${esc(fixTxt(f))}</button>`;
 }
 function finding() {
   const T = B.trace;
@@ -120,6 +196,73 @@ function finding() {
   if (!cross || cross.t < 3) return `${who(end)} hadde overtaket hele kampen`;
   return `${who(end)} tok overtaket etter ${mmss(cross.t)}`;
 }
+/* Dødskartet: hvor dronene dine falt, og hva som tok dem. */
+const ARSAK = [
+  ['luftvern', 'Luftvern', 'var(--red)'],
+  ['droner', 'Fiendens droner', 'var(--warm)'],
+  ['batteri', 'Tomt batteri', 'var(--mute)'],
+  ['basen', 'Basen', 'var(--ink)'],
+];
+const arsak = (aw) =>
+  aw === 'bat' ? 'batteri' : aw === 'base' ? 'basen' : ALLDEF[aw] ? 'luftvern' : 'droner';
+/** Hvilket design dødskartet viser: -1 er alle. */
+let DDSEL = -1,
+  DDB = null;
+export function setDDSEL(v) {
+  return (DDSEL = v);
+}
+const SONE = ['nær basen din', 'midt på kartet', 'nær fiendens base'];
+function deathMap() {
+  if (!B.dd) return '';
+  if (DDB !== B) {
+    DDB = B;
+    DDSEL = -1;
+  }
+  const W = B.W,
+    H = B.H,
+    F = B.fleets[0].designs;
+  if (DDSEL >= F.length) DDSEL = -1;
+  const mine = B.dd.filter((x) => x.s === 0 && x.k === 'drone' && (DDSEL < 0 || x.di === DDSEL)),
+    foe = B.dd.filter((x) => x.s === 1);
+  const n = {};
+  for (const x of mine) n[arsak(x.aw)] = (n[arsak(x.aw)] || 0) + 1;
+  // Den vanligste årsaken og hvor på kartet den slo til.
+  const top = ARSAK.filter(([k]) => n[k]).sort((a, b) => n[b[0]] - n[a[0]])[0];
+  let txt = mine.length ? '' : 'Ingen av disse dronene ble skutt ned.';
+  if (top) {
+    const z = [0, 0, 0];
+    for (const x of mine) if (arsak(x.aw) === top[0]) z[Math.min(2, Math.floor((x.x / W) * 3))]++;
+    const zi = z.indexOf(Math.max(...z));
+    txt = `${n[top[0]]} av ${mine.length} tap kom fra ${top[1].toLowerCase()}, flest ${SONE[zi]}.`;
+  }
+  const r = W / 90,
+    sea = B.sea
+      ? `<rect x="0" y="${B.sea}" width="${W}" height="${H - B.sea}" fill="var(--river)"/>`
+      : '';
+  const bases = B.base
+    .map(
+      (b, s) =>
+        `<rect x="${b.x - r * 1.6}" y="${b.y - r * 1.6}" width="${r * 3.2}" height="${r * 3.2}" rx="${r / 2}" fill="${s ? 'var(--red)' : 'var(--blue)'}" opacity=".85"/>`,
+    )
+    .join('');
+  const dots = foe
+    .map((x) => `<circle cx="${x.x}" cy="${x.y}" r="${r * 0.55}" fill="var(--red)" opacity=".35"/>`)
+    .join('');
+  const xs = mine
+    .map((x) => {
+      const c = ARSAK.find(([k]) => k === arsak(x.aw))[2];
+      return `<path d="M${x.x - r} ${x.y - r}L${x.x + r} ${x.y + r}M${x.x + r} ${x.y - r}L${x.x - r} ${x.y + r}" stroke="${c}" stroke-width="${r * 0.55}" stroke-linecap="round"/>`;
+    })
+    .join('');
+  const pick =
+    F.length > 1
+      ? `<div class="ddsel" role="group" aria-label="Vis tap for"><button data-act="ddsel" data-i="-1" aria-pressed="${DDSEL < 0}">Alle</button>${F.map((d, i) => `<button data-act="ddsel" data-i="${i}" aria-pressed="${DDSEL === i}">${esc(d.name)}</button>`).join('')}</div>`
+      : '';
+  const leg = ARSAK.filter(([k]) => n[k])
+    .map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} ${n[k]}</span>`)
+    .join('');
+  return `<div class="ddmap"><h3>Hvor dronene dine falt</h3><p class="muted">${esc(txt)}</p>${pick}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(txt)}"><rect width="${W}" height="${H}" fill="var(--map)"/>${sea}${bases}${dots}${xs}</svg><div class="ddleg">${leg}<span><i class="foe"></i>Fiendens tap ${foe.length}</span></div></div>`;
+}
 /** Hvordan nye versjoner av designene gjorde det, for design som nettopp fikk en ny Mk. */
 function verLines() {
   if (RI.replay || RI.practice) return '';
@@ -140,6 +283,7 @@ export function renderReport() {
       `<div class="empty"><h2>Ingen kamp ennå</h2><p class="muted">Etterrapporten kommer her når du har kjempet en kamp.</p><button class="go" data-act="tab" data-v="kamp" style="width:auto;padding:10px 24px">Til kampen</button></div>`;
     return;
   }
+  FIX = [];
   const r = B.res,
     me = B.st[0],
     foe = B.st[1],
@@ -195,8 +339,9 @@ export function renderReport() {
   <div class="fig"><div class="num">${fmt(ml)} kr</div><span>Dine tap</span></div><div class="fig"><div class="num">${fmt(fl)} kr</div><span>Fiendens tap</span></div>
   <div class="fig"><div class="num">${Math.round(r.base[0] * 100)} / ${Math.round(r.base[1] * 100)} %</div><span>Basene, deg / fiende</span></div></div></div>
   <div><h3 style="font-size:22px;margin-bottom:10px">Lærdom</h3><ul class="lessons">${lessons()
-    .map((l) => `<li>${esc(l)}</li>`)
+    .map(([l, f]) => `<li>${esc(l)}${fixBtn(f)}</li>`)
     .join('')}</ul>${verLines()}</div></div>
+  ${deathMap()}
   <div class="chartbox"><h3>${esc(finding())}</h3><p class="muted" style="margin:2px 0 0">Verdien av styrken hver side hadde igjen, i luften, i kø og på bakken. Stiplede linjer er ordrer og reserver: blå er dine, røde er fiendens.</p><div class="chart" id="chart"></div></div>
   <div class="scroll"><table><thead><tr><th>Enhet</th><th>Bygd</th><th>Tapt</th><th>Brukt</th><th>Hjem</th><th>Jammet s</th><th>Drap</th><th>Skade</th><th>Kr per drap</th></tr></thead><tbody>${rows(me, B.fleets[0], 'me', 'var(--blue)')}${rows(foe, B.fleets[1], 'foe', 'var(--red)')}</tbody></table></div>
   <p class="muted" style="margin:8px 0 0">Brukt betyr at kamikazedronen detonerte. Hjem betyr avskjærere og bombefly som returnerte tomme. Kr per drap regner tapt og brukt materiell.</p>

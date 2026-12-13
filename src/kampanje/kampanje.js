@@ -405,6 +405,7 @@ export function bopt(duel) {
     syn: duel ? [true, true] : [true, false],
     ai: ai && { ...ai, pl: favPlan(ai.kind) },
     autoRes: 45,
+    spor: true,
     ...(op().map ? { map: op().map } : {}),
     ...(duel ? {} : { plan: [S.plan || 'attack', null], form: ['spre', null] }),
   };

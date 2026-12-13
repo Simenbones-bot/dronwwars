@@ -887,6 +887,75 @@ h1 {
   padding: 2px 0 2px 12px;
   font-size: 15px;
 }
+.lessons .fix {
+  display: block;
+  margin-top: 6px;
+  min-height: 40px;
+  border-color: var(--blue);
+  color: var(--blue);
+  font-weight: 600;
+  text-align: left;
+}
+/* Dødskartet i etterrapporten. */
+.ddmap {
+  margin-top: 20px;
+}
+.ddmap h3 {
+  font-size: 22px;
+  margin: 0;
+}
+.ddmap p.muted {
+  margin: 2px 0 8px;
+}
+.ddmap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.ddsel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ddsel button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+.ddsel button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--panel);
+  border-color: var(--ink);
+}
+.ddleg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.ddleg i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+.ddleg i.foe {
+  border-radius: 50%;
+  background: var(--red);
+  opacity: 0.4;
+}
 .chartbox {
   margin-top: 20px;
 }
@@ -1752,6 +1821,36 @@ body.dragging * {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   margin-top: 12px;
+}
+/* A/B på testbanen: ny versjon mot den forrige. */
+.ab {
+  margin-top: 10px;
+}
+.abrow {
+  display: grid;
+  grid-template-columns: 52px 1fr 28px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  margin: 4px 0;
+}
+.abrow b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.abbar {
+  height: 14px;
+  border-radius: 4px;
+  background: var(--panel2);
+  overflow: hidden;
+}
+.abbar i {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+}
+.abrow.old .abbar i {
+  background: var(--mute);
 }
 .wdl {
   display: flex;
