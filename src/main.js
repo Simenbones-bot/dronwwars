@@ -18,7 +18,9 @@ import { renderAll, renderNav, TABS } from './grensesnitt/faner.js';
 import { $ } from './grensesnitt/hjelpere.js';
 import { hud, PICKTXT } from './kamp/kamp.js';
 import { renderReport } from './kamp/rapport.js';
-import { enemy } from './kampanje/kampanje.js';
+import { enemy, FREE } from './kampanje/kampanje.js';
+import { fraKode } from './kampanje/utfordring.js';
+import { toast } from './grensesnitt/varsler.js';
 import { fresh, KEY, migrate, S, save, setS, valid } from './lagring/lagring.js';
 import { renderEditor, renderLib } from './verksted/verksted.js';
 
@@ -39,6 +41,27 @@ function start() {
     const t = new URLSearchParams(location.search).get('test');
     if (t != null) S.testAll = t !== '0';
   } catch (e) {}
+  // ?utfordring=DFU1.… i adressen åpner en utfordring fra en venn i fri kamp.
+  let nyChal = null;
+  try {
+    const q = new URLSearchParams(location.search),
+      k = q.get('utfordring');
+    if (k) {
+      nyChal = fraKode(k);
+      q.delete('utfordring');
+      const rest = q.toString();
+      history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    }
+  } catch (e) {}
+  if (nyChal) {
+    S.free.chal = { ...nyChal, tries: 0, best: 0 };
+    S.op = FREE;
+    S.tab = 'kamp';
+    setTimeout(
+      () => toast('Utfordring fra en venn', 'Bygg en flåte som slår vennens, og start kampen.'),
+      600,
+    );
+  }
   enemy();
   setTimeout(() => {
     discover();

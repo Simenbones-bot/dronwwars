@@ -301,6 +301,11 @@ export function actsHtml(r) {
     a += `<button class="${win ? 'ghost' : 'go'}" data-act="retry">${S.op === FREE ? 'Ny fri kamp' : win ? 'Spill igjen' : 'Juster og prøv igjen'}</button>`;
   if (RI.mode === 'daily' && !RI.practice && !RI.replay)
     a += `<button class="ghost" data-act="share">${navigator.share ? 'Del resultatet' : 'Kopier resultatet'}</button>`;
+  if (RI.chal && !RI.practice && !RI.replay)
+    a += `<button class="ghost" data-act="chalShare">Del resultatet med vennen</button>`;
+  // Flåten som nettopp kjempet, kan sendes til en venn som en utfordring.
+  if (!RI.practice && !RI.replay && !B.sea)
+    a += `<button class="ghost" data-act="chalMake">Utfordre en venn med denne flåten</button>`;
   if (camp && win && lastOp() && !RI.replay)
     a += isC2(S.op)
       ? `<p style="margin:0;font:700 22px 'Barlow Condensed','Arial Narrow',sans-serif">Krigen er vunnet. Prøv fremstøt eller dagens oppdrag.</p>`
