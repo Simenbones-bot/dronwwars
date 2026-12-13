@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "node --test \"tests/*.test.js\"",
     "fasit": "node tests/lag-fasit.js",
+    "balanse": "node tests/balansevakt.mjs",
     "test:nettleser": "node tests/nettleser/royktest.mjs",
     "android": "npm run build && cap sync android"
   },
