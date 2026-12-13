@@ -37,6 +37,7 @@ export function onEv(e) {
             regroup: 'trekk tilbake!',
             charge: 'fullt angrep!',
             form: 'ny formasjon!',
+            pulse: 'EK-puls!',
           }[e.c],
         )}`
       : `<span class="b">Ordre:</span> ${esc(
@@ -44,6 +45,7 @@ export function onEv(e) {
             focus: 'prioriter ' + (e.v || 'mål'),
             regroup: 'trekk tilbake',
             charge: 'fullt angrep',
+            pulse: 'EK-puls mot radiodronene',
             // Bare formasjonsordrer har e.v som formasjon. Objektet regnes ut
             // for alle ordrer, så her må det tåle at e.v mangler.
             form: 'formasjon ' + (FORMNAVN[e.v] || '').toLowerCase(),

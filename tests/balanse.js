@@ -28,6 +28,14 @@ export const FLATER = {
     [D('Bombe', 'mid', 'pow', 'th', 'fiber', 'light', 'bomb', 0), 1],
     [D('Lokk', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 0), 2],
   ],
+  Lokkeduer: [
+    [D('Stikk', 'lite', 'std', 'cam', 'radio', 'none', 'kami', 0), 3],
+    [D('Due', 'lite', 'std', 'cam', 'radio', 'none', 'decoy', 0), 1],
+  ],
+  Relé: [
+    [D('Stikk', 'lite', 'std', 'cam', 'radio', 'none', 'kami', 0), 5],
+    [D('Relé', 'lite', 'std', 'cam', 'radio', 'none', 'relay', 0), 1],
+  ],
   Jegere: [
     [D('Jeger', 'mid', 'pow', 'radar', 'auto', 'light', 'intc', 0), 1],
     [D('Stikk', 'lite', 'std', 'th', 'fiber', 'none', 'kami', 0), 2],

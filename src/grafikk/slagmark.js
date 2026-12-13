@@ -32,7 +32,7 @@ import { bodyDim, bodyPath, geo } from './tegninger.js';
 import { RM } from '../grensesnitt/hjelpere.js';
 import { hover } from '../grensesnitt/verktoytips.js';
 import { B, mode, paused, vt } from '../kamp/kamp.js';
-import { battle } from '../kamp/simulering.js';
+import { battle, PULS, RELE_R } from '../kamp/simulering.js';
 import { curWx, enemy, FREE, known, op } from '../kampanje/kampanje.js';
 import { S } from '../lagring/lagring.js';
 import { isSub, stats } from '../verksted/deler.js';
@@ -151,6 +151,22 @@ export function droneShape(c, m, col, t, jam, ammo, wreck) {
       c.arc(0, -hl + 0.5, 1 + i * 0.9, -2.4, -0.74);
       c.stroke();
     }
+  }
+  if (m.weapon === 'relay') {
+    c.strokeStyle = C.ink;
+    c.lineWidth = 0.4;
+    c.beginPath();
+    c.moveTo(0, -hl);
+    c.lineTo(0, -hl - 2.4);
+    c.stroke();
+  }
+  if (m.weapon === 'decoy') {
+    c.fillStyle = C.sand || C.panel;
+    c.beginPath();
+    c.moveTo(-0.9, -hl);
+    c.lineTo(0, -hl - 2);
+    c.lineTo(0.9, -hl);
+    c.fill();
   }
   if (m.weapon === 'scout') {
     c.fillStyle = C.panel;
@@ -829,7 +845,17 @@ export function draw() {
       ring(u.x, u.y, 125, side[u.side], true, 0.35);
       pulses(u.x, u.y, 125, side[u.side], t + u.ph);
     }
+    // Relédronen viser området der signalet er forsterket.
+    if (u.kind === 'drone' && u.wp === 'relay' && !u.jam)
+      ring(u.x, u.y, RELE_R, side[u.side], true, 0.18);
   }
+  // EK-pulser som virker nå.
+  if (B.pz)
+    for (const p of B.pz)
+      if (p.til > B.t) {
+        ring(p.x, p.y, PULS.r, side[p.s], false, 0.5);
+        pulses(p.x, p.y, PULS.r, side[p.s], t * 2);
+      }
   if (B.port) for (const p of B.port) drawPort(p, side[p.side]);
   // Fiendens sjøminer er skjult til de smeller.
   for (const u of B.u)

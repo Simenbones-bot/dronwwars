@@ -400,7 +400,8 @@ export function drawChart() {
                 focus: 'Mål',
                 regroup: 'Retrett',
                 charge: 'Angrep',
-              }[e.c];
+                pulse: 'EK-puls',
+              }[e.c] || '';
       s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${mt}" y2="${Hd - mb}" stroke="${col}" stroke-dasharray="3 3" opacity=".75"/><text x="${(X + 3).toFixed(1)}" y="${mt + 10 + (i % 3) * 13}" font-size="11" font-weight="600" fill="${col}" style="paint-order:stroke;stroke:var(--panel);stroke-width:3px">${lb}</text>`;
     });
   el.innerHTML = s + '</svg>';

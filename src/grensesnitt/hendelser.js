@@ -32,6 +32,7 @@ import {
   PICKTXT,
   replay,
   RI,
+  sendPulse,
   sendRes,
   setForm,
   setPaused,
@@ -308,7 +309,8 @@ document.addEventListener('click', (e) => {
     S.wgRes = null;
     renderAll();
     setTab('kamp');
-  } else if (a === 'ddsel') {
+  } else if (a === 'pulse') sendPulse();
+  else if (a === 'ddsel') {
     setDDSEL(i);
     renderReport();
   } else if (a === 'fix') tryFix(FIX[i]);

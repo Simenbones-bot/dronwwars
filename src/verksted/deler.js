@@ -193,6 +193,20 @@ export const MOD = {
       t: 0.6,
       gr: 1,
     },
+    relay: {
+      n: 'Relé',
+      d: 'Forsterker radiosignalet rundt seg, så egne radiostyrte droner der ikke kan jammes. Virker ikke hvis releet selv blir jammet. Kan ikke skade fienden.',
+      w: 0.4,
+      c: 25,
+      t: 0.4,
+    },
+    decoy: {
+      n: 'Lokkedue',
+      d: 'Ser ut som en angrepsdrone. Fiendens luftvern og droner skyter på den først, så de andre slipper unna. Kan ikke skade fienden.',
+      w: 0.1,
+      c: 6,
+      t: 0.2,
+    },
   },
 };
 /* Deler for undervannsdroner (kampanje 2, hav og kyst). De ligger i en egen
@@ -347,7 +361,7 @@ export const UNLOCK = {
   sensor: { th: 2, radar: 5 },
   link: { fiber: 4, auto: 5 },
   armor: { heavy: 3 },
-  weapon: { intc: 2, jam: 4, bomb: 5, scout: 6 },
+  weapon: { intc: 2, decoy: 3, jam: 4, relay: 4, bomb: 5, scout: 6 },
   add: { plate: 2, opt: 3, ecm: 4, gim: 5 },
 };
 export const needLvl = (c, k) => (UNLOCK[c] && UNLOCK[c][k]) || 1;
@@ -459,7 +473,14 @@ export function stats(m) {
   const hp = f.hp + a.hp + (ADD.plate.hp || 12) * na('plate');
   const rng = Math.round(s.rng * (m.weapon === 'scout' ? 1.5 : 1) * (1 + 0.15 * na('opt')));
   const acc = Math.min(0.92, s.acc + (l.acc || 0) + 0.05 * na('gim'));
-  const ev = Math.max(0, Math.min(0.4, 0.04 + speed / 600 + f.ev));
+  // En lokkedue flyr uberegnelig og er vanskelig å treffe, så den holder luftvernet opptatt.
+  const ev = Math.max(
+    0,
+    Math.min(
+      m.weapon === 'decoy' ? 0.5 : 0.4,
+      0.04 + speed / 600 + f.ev + (m.weapon === 'decoy' ? 0.15 : 0),
+    ),
+  );
   const end = Math.round(
     mo.end * Math.max(0.6, Math.min(1.25, 1.35 - weight / 12)) * (1 + 0.3 * na('bat')),
   );

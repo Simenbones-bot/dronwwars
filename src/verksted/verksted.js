@@ -433,7 +433,7 @@ function hints(d, st) {
     else if (w.spd && fs.speed !== st.speed)
       L.push(`${w.n} i denne operasjonen: farten blir ${fs.speed} i stedet for ${st.speed}.`);
   }
-  if (m.weapon === 'jam' || m.weapon === 'scout')
+  if (['jam', 'scout', 'relay', 'decoy'].includes(m.weapon))
     L.push(
       'Støttedrone: den kan ikke skade fienden selv. Bestill den sammen med kamikaze, maskinkanon eller bombefly.',
     );
@@ -456,11 +456,13 @@ function hints(d, st) {
     L.push(
       'Fiberkabelen rekker ikke til fiendens base. Bruk den mot fremskutt forsvar, eller sett ordre Jakt.',
     );
+  if (m.weapon === 'decoy' && st.cost > 60)
+    L.push('En lokkedue skal være billig. Den blir skutt ned, det er hele poenget.');
   if (m.link === 'radio' && st.cost >= 150)
     L.push('Dyr drone på radiostyring. Én fiendtlig jammer kan gjøre den verdiløs.');
   if (m.weapon === 'intc' && m.sensor === 'cam')
     L.push('Avskjærere treffer langt bedre med termisk sensor eller radar.');
-  if ((m.weapon === 'jam' || m.weapon === 'scout') && m.frame === 'heavy')
+  if (['jam', 'scout', 'relay', 'decoy'].includes(m.weapon) && m.frame === 'heavy')
     L.push('Støttedroner trenger sjelden tungt skrog. Det spiser budsjett.');
   if (m.weapon === 'kami' && m.frame === 'heavy')
     L.push('Et tungt skrog brukes bare én gang som kamikaze. Det er dyrt per treff.');
@@ -630,7 +632,7 @@ export function renderEditor() {
   else if (canOrder(d.m.weapon))
     h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">Følger planen du velger før kampen: Vakt, Angrip base eller Jakt.</p></div>`;
   else
-    h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">${d.m.weapon === 'bomb' ? 'Bombetokt: flyr mot nærmeste luftvern, deretter basen, og drar hjem når bombene er sluppet.' : 'Støtte: følger egne droner og holder seg unna fiendens kanoner.'}</p></div>`;
+    h += `<div class="mod"><h3>Ordre</h3><p style="margin:0">${d.m.weapon === 'bomb' ? 'Bombetokt: flyr mot nærmeste luftvern, deretter basen, og drar hjem når bombene er sluppet.' : d.m.weapon === 'decoy' ? 'Lokkedue: flyr foran og sirkler like utenfor fiendens luftvern, så det skyter på den først.' : 'Støtte: følger egne droner og holder seg unna fiendens kanoner.'}</p></div>`;
   h += `</div></div></div>`;
   $('editor').innerHTML = h;
   if (PENDFX && performance.now() - PENDFX.t < 900) {
