@@ -102,6 +102,13 @@ async function spill(navn, oppsett) {
     'formasjonen ble ikke byttet',
   );
   steg('plan valgt og formasjon byttet');
+  // En ordre skal ikke stoppe kampen (kamploggen krasjet før på alle ordrer
+  // unntatt formasjon). Klokka må gå videre etterpå.
+  await synlig('[data-act="cmd"][data-k="regroup"]').click();
+  const klokke = await p.locator('#clock').innerText();
+  await p.waitForTimeout(1500);
+  assert.notEqual(await p.locator('#clock').innerText(), klokke, 'kampen stoppet etter en ordre');
+  steg('ordre gitt, kampen går videre');
   // På mobil ligger fart og innstillinger i en meny på kartet.
   if (navn === 'mobil') {
     await synlig('[data-act="fmenu"]').click();

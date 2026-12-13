@@ -44,7 +44,9 @@ export function onEv(e) {
             focus: 'prioriter ' + (e.v || 'mål'),
             regroup: 'trekk tilbake',
             charge: 'fullt angrep',
-            form: 'formasjon ' + FORMNAVN[e.v].toLowerCase(),
+            // Bare formasjonsordrer har e.v som formasjon. Objektet regnes ut
+            // for alle ordrer, så her må det tåle at e.v mangler.
+            form: 'formasjon ' + (FORMNAVN[e.v] || '').toLowerCase(),
           }[e.c],
         )}`;
   if (e.k === 'cmd' && e.s) sfx('cmd', 700, 1);
