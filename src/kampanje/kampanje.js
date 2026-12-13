@@ -16,6 +16,7 @@ import { WX } from '../kamp/vaer.js';
 import { dailyOp, dgen, dkey, dlabel, dstate, untilMidnight } from './dagens.js';
 import { AUG, augButtons, augs, endlessEnemy, endlessOp } from './fremstot.js';
 import { counter, OPS, OPS2 } from './operasjoner.js';
+import { kindFor } from './utfordring.js';
 import { S, save } from '../lagring/lagring.js';
 import { part } from '../verksted/deler.js';
 import { setTR, TR } from '../verksted/testbane.js';
@@ -59,7 +60,24 @@ const SIZES = [
     chips: 10,
   },
 ];
+/** Utfordringen fra en venn, hvis en er åpen (ligger i fri kamp). */
+export const chal = () => (S.free && S.free.chal) || null;
+function chalOp(u) {
+  return {
+    n: 'Utfordring fra en venn',
+    budget: u.b,
+    hours: u.h,
+    chips: u.c,
+    free: true,
+    chal: true,
+    wx: u.wx,
+    brief:
+      'En venn har sendt deg flåten sin. Slå den med samme budsjett og samme kamp. Forskningen står over, så dere stiller likt.',
+    intel: ['Vennen valgte planen «' + PLANNAVN[u.p][0] + '».'],
+  };
+}
 function freeOp() {
+  if (chal()) return chalOp(chal());
   const z = SIZES[S.free.size],
     f = S.free.foe;
   return {
@@ -115,6 +133,11 @@ function baseEnemy() {
   if (S.op === DAILY)
     return {
       fleet: clone(dgen().fleet),
+      why: null,
+    };
+  if (S.op === FREE && chal())
+    return {
+      fleet: clone(chal().f),
       why: null,
     };
   if (S.op === FREE) {
@@ -308,6 +331,17 @@ export function commander() {
       ai: op().ai,
     };
   }
+  if (S.op === FREE && chal())
+    return {
+      n: 'Vennen din',
+      r: 2,
+      ai: { kind: kindFor(chal().p), n: 2 },
+      q: [
+        'Her er flåten min. Slå den hvis du kan.',
+        'Prøv igjen. Den er ikke umulig.',
+        'Godt spilt. Send en tilbake.',
+      ],
+    };
   if (S.op === FREE) {
     const f = S.free.foe;
     if (f < 5)
@@ -407,7 +441,12 @@ export function bopt(duel) {
     autoRes: 45,
     spor: true,
     ...(op().map ? { map: op().map } : {}),
-    ...(duel ? {} : { plan: [S.plan || 'attack', null], form: ['spre', null] }),
+    ...(duel
+      ? {}
+      : {
+          plan: [S.plan || 'attack', S.op === FREE && chal() ? chal().p : null],
+          form: ['spre', null],
+        }),
   };
 }
 export const known = () =>
@@ -469,7 +508,9 @@ export function renderOp() {
     intel += `<li class="k">${S.op === FREE ? 'Fiendens styrke' : S.ic && S.ic.key === opKey() ? 'Etterretning (kjøpt)' : 'Fra forrige forsøk'}: ${e.fleet.designs.map((d) => d.count + ' × ' + esc(d.name) + ' (' + part('weapon', d.m.weapon).n.toLowerCase() + ', ' + part('link', d.m.link).n.toLowerCase() + ')').join(', ')}.</li>`;
   const head =
     S.op === FREE
-      ? 'Sandkasse'
+      ? chal()
+        ? 'Utfordring'
+        : 'Sandkasse'
       : S.op === ENDLESS
         ? 'Fremstøt'
         : S.op === DAILY
@@ -508,7 +549,10 @@ export function renderOp() {
   // På mobil ligger oppdragsteksten her inne i stedet for over (se spill.css).
   h += `<p class="briefin">${esc(o.brief)}</p>`;
   h += `<div class="cmdr">${badge(cm.r, 1)}<div><b>${esc(cm.n)}</b> <span class="k">${kd[0]}</span><q>${esc(cm.q[0])}</q><p>${kd[1]} Har ${cm.ai.n} ${cm.ai.n === 1 ? 'ordre' : 'ordrer'}${cm.ai.res ? ' og holder igjen en reserve' : ''}. Velger oftest planen «${PLANNAVN[favPlan(cm.ai.kind)][0]}»${cm.ai.kind === 'mirror' ? ', den som slår planen du brukte sist' : ''}.</p></div></div>`;
-  if (S.op === FREE)
+  if (S.op === FREE && chal()) {
+    const u = chal();
+    h += `<div class="runbox"><span>Forsøk<br><b>${u.tries || 0}</b></span><span>Beste<br><b>${u.best ? starTxt(u.best) : u.tries ? 'Ikke slått' : '–'}</b></span></div><div class="duo" style="margin-bottom:12px"><button class="ghost sm" data-act="chalShare" ${u.tries ? '' : 'disabled'}>Del resultatet</button><button class="ghost sm" data-act="chalEnd">Avslutt utfordringen</button></div>`;
+  } else if (S.op === FREE)
     h += `<div class="pick"><span class="muted">Motstander</span><div class="opts">${FOES.map((n, i) => `<button class="opt" data-act="ffoe" data-i="${i}" aria-pressed="${S.free.foe === i}"><b>${esc(n)}</b></button>`).join('')}</div>
   <span class="muted">Størrelse</span><div class="opts">${SIZES.map((z, i) => `<button class="opt" data-act="fsize" data-i="${i}" aria-pressed="${S.free.size === i}"><b>${z.n}</b><small>${fmt(z.budget)} kr</small></button>`).join('')}</div>
   <span class="muted">Vær</span><div class="opts" style="grid-template-columns:repeat(4,minmax(0,1fr))">${Object.keys(
@@ -518,12 +562,38 @@ export function renderOp() {
       (k) =>
         `<button class="opt" data-act="fwx" data-v="${k}" aria-pressed="${(S.free.wx || 'klar') === k}" style="padding:6px 4px"><b>${WX[k].n.replace('Klart vær', 'Klart')}</b></button>`,
     )
-    .join('')}</div></div><div style="height:12px"></div>`;
+    .join(
+      '',
+    )}</div></div><div class="chalin"><label for="chalCode" class="muted">Har du fått en utfordring? Lim inn koden eller lenken.</label><div class="duo"><input id="chalCode" autocomplete="off" spellcheck="false" placeholder="DFU1.…"><button class="ghost sm" data-act="chalPaste" type="button">Åpne</button></div></div><div style="height:12px"></div>`;
   h += `<div class="wxrow">${WXI[wx]}<div><b>${W2.n}</b>${esc(W2.d)}</div></div><ul class="intel">${intel}<li class="k">Terreng: ${LANDNAVN[landOf(tseed())].toLowerCase()}.</li></ul>`;
   if (!kn)
     h += `<button class="ghost sm" data-act="intel" style="margin-top:10px;width:100%" ${mode === 'run' || mode === 'ending' ? 'disabled' : ''}>Kjøp etterretning · koster 80 kr av budsjettet</button>`;
   h += `</details>`;
   $('opcard').innerHTML = h;
+}
+/** Åpner en utfordring fra en venn i fri kamp. */
+export function openChal(u) {
+  if (mode === 'run' || mode === 'ending') return false;
+  S.free.chal = { ...u, tries: 0, best: 0 };
+  S.op = FREE;
+  S.wg = 3;
+  S.wgRes = null;
+  setTR(null);
+  toRest();
+  enemy();
+  save();
+  renderAll();
+  setTab('kamp');
+  return true;
+}
+/** Avslutter utfordringen, så fri kamp blir som før. */
+export function endChal() {
+  if (mode === 'run' || mode === 'ending') return;
+  S.free.chal = null;
+  S.wgRes = null;
+  enemy();
+  save();
+  renderAll();
 }
 export function goOp(i) {
   if (i < 0 || !(i <= DAILY || isC2(i)) || !opOpen(i) || mode === 'run' || mode === 'ending')

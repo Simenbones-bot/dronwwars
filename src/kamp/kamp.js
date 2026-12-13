@@ -26,6 +26,7 @@ import { dkey, dkeyOf, dstate } from '../kampanje/dagens.js';
 import { augs, pickAug } from '../kampanje/fremstot.js';
 import {
   bopt,
+  chal,
   cmdMax,
   commander,
   DAILY,
@@ -232,7 +233,8 @@ export function startBattle() {
     return;
   const F = fleet(),
     E = clone(enemy().fleet),
-    seed = (Date.now() % 100000) + 1;
+    // En utfordring har fast seed, så alle som tar den, får samme kamp.
+    seed = S.op === FREE && chal() ? chal().s : (Date.now() % 100000) + 1;
   S.last = clone(F);
   S.lastPlan = S.plan || 'attack';
   if (S.op === ENDLESS && augs().pd) F.defs.point = (F.defs.point || 0) + augs().pd;
@@ -244,6 +246,7 @@ export function startBattle() {
     round: S.run.round,
     dkey: dkey(),
     mode: S.op === ENDLESS ? 'endless' : S.op === FREE ? 'free' : S.op === DAILY ? 'daily' : 'camp',
+    chal: S.op === FREE ? chal() : null,
   });
 }
 /** EK-puls fra EK-mastene: jammer radiodronene der de står tettest. */
@@ -580,6 +583,11 @@ function done() {
         S.run.over = true;
         S.run.best = Math.max(S.run.best, S.run.round - 1);
       }
+    }
+    if (RI.mode === 'free' && S.op === FREE && RI.chal && chal() === RI.chal) {
+      const u = chal();
+      u.tries = (u.tries || 0) + 1;
+      if (win) u.best = Math.max(u.best || 0, starsFor(r));
     }
     if (RI.mode === 'daily' && S.op === DAILY && RI.dkey === dkey()) {
       const ds = dstate();

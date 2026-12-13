@@ -193,6 +193,15 @@ async function spill(navn, oppsett) {
   assert.equal(defs.boat, 1);
   steg('sjømine og patruljebåt bestilt');
 
+  // En lenke med en utfordring fra en venn åpner den i fri kamp.
+  const ufr =
+    'DFU1.WzEsW1siSHZlcHMiLFsibGl0ZSIsInN0ZCIsImNhbSIsInJhZGlvIiwibm9uZSIsImthbWkiXSxbXSwxMiwiYXR0YWNrIl1dLHsicG9pbnQiOjAsImFyZWEiOjAsImV3IjowfSwiYXR0YWNrIiwxMTUwLDM4LDQsIm5hdHQiLDIxNTE4XQ';
+  await p.goto(URL + '?utfordring=' + ufr);
+  await p.waitForTimeout(800);
+  assert.match(await synlig('#opcard .opno').innerText(), /Utfordring/);
+  assert.equal(new globalThis.URL(p.url()).search, '', 'koden ble ikke fjernet fra adressen');
+  steg('utfordring fra lenke åpnet');
+
   assert.deepEqual(feil, [], `feil i nettleseren (${navn})`);
   await browser.close();
 }

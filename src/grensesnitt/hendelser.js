@@ -17,7 +17,7 @@ import { award } from '../forskning/utmerkelser.js';
 import { applyQuality } from '../grafikk/kvalitet.js';
 import { draw } from '../grafikk/slagmark.js';
 import { renderAll, renderNav, renderWork, setTab } from './faner.js';
-import { $, clone, MQ, TOUCH } from './hjelpere.js';
+import { $, clone, fmt, MQ, TOUCH } from './hjelpere.js';
 import { audioInit } from './lyd.js';
 import { toast } from './varsler.js';
 import { hover, pickAt, renderTip, setHover } from './verktoytips.js';
@@ -46,9 +46,20 @@ import {
 import { renderCtrls, renderEnd, toggleMenu, wargame } from '../kamp/kontroller.js';
 import { FIX, renderReport, setDDSEL } from '../kamp/rapport.js';
 import { mkNow, mkTxt } from '../verksted/versjoner.js';
-import { shareDaily } from '../kampanje/dagens.js';
+import { shareDaily, shareText } from '../kampanje/dagens.js';
+import { fraKode, gyldig, lagUtfordring, tilKode } from '../kampanje/utfordring.js';
+import { planOf } from '../kamp/simulering.js';
 import { AUG } from '../kampanje/fremstot.js';
-import { goOp, opKey, partLvl, renderOp } from '../kampanje/kampanje.js';
+import {
+  chal,
+  endChal,
+  goOp,
+  openChal,
+  opKey,
+  partLvl,
+  renderOp,
+  starTxt,
+} from '../kampanje/kampanje.js';
 import { renderIntro, tut } from '../kampanje/skole.js';
 import {
   fresh,
@@ -110,6 +121,42 @@ function tryFix(f) {
       `Neste kamp blir ${mkTxt(mkNow(d))}. Kjør testbanen for å se den mot ${mkTxt(mkNow(d) - 1)}.`,
     );
   renderWork();
+}
+/** Adressen spillet ligger på. Appen har ingen egen nettadresse, så den bruker nettsiden. */
+const SITE = 'https://dronwwars.netlify.app/';
+function siteUrl() {
+  return /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)
+    ? location.origin + location.pathname
+    : SITE;
+}
+/** «Utfordre en venn»: lager en kode av flåten som nettopp kjempet og deler den. */
+function makeChal() {
+  if (!B || !B.res || RI.practice || RI.replay || B.sea) return;
+  const u = lagUtfordring(
+    B.fleets[0],
+    planOf(B, 0) || S.lastPlan || 'attack',
+    limits(),
+    B.wx,
+    Date.now(),
+  );
+  if (!gyldig(u)) {
+    toast('Kan ikke lage utfordring', 'Flåten passer ikke i budsjettet for denne operasjonen.');
+    return;
+  }
+  const k = tilKode(u);
+  shareText(
+    `Dronefabrikken: Klarer du å slå flåten min? ${fmt(u.b)} kr budsjett, samme kamp for oss begge.\n${siteUrl()}?utfordring=${k}\n\nEller lim inn koden under «Fri kamp»: ${k}`,
+  );
+}
+/** Deler hvordan det gikk med utfordringen. */
+function shareChal() {
+  const u = chal();
+  if (!u || !u.tries) return;
+  shareText(
+    u.best
+      ? `Dronefabrikken: Jeg slo flåten din! ${starTxt(u.best)} etter ${u.tries} ${u.tries === 1 ? 'forsøk' : 'forsøk'}.`
+      : `Dronefabrikken: Flåten din holdt stand mot meg i ${u.tries} forsøk. Jeg kommer tilbake.`,
+  );
 }
 export function changed() {
   S.wgRes = null;
@@ -309,6 +356,14 @@ document.addEventListener('click', (e) => {
     S.wgRes = null;
     renderAll();
     setTab('kamp');
+  } else if (a === 'chalMake') makeChal();
+  else if (a === 'chalShare') shareChal();
+  else if (a === 'chalEnd') endChal();
+  else if (a === 'chalPaste') {
+    const u = fraKode($('chalCode') && $('chalCode').value);
+    if (!u) toast('Ugyldig kode', 'Lim inn hele koden eller lenken. Koden begynner med DFU1.');
+    else if (openChal(u))
+      toast('Utfordringen er åpen', 'Bygg en flåte som slår vennens, og start kampen.');
   } else if (a === 'pulse') sendPulse();
   else if (a === 'ddsel') {
     setDDSEL(i);

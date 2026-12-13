@@ -3560,3 +3560,23 @@ body.dragging * {
     display: none;
   }
 }
+/* Feltet for å lime inn en utfordringskode i fri kamp. */
+.chalin {
+  margin-top: 12px;
+  display: grid;
+  gap: 6px;
+}
+.chalin label {
+  font-size: 13px;
+}
+.chalin input {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  min-width: 0;
+}

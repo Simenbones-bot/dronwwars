@@ -79,6 +79,10 @@ export function shareDaily() {
   const x = dgen(),
     ds = dstate(),
     txt = `Dronefabrikken · Dagens oppdrag ${dlabel()}\nOperasjon ${x.code} · regel: ${x.rn}\n${ds.best ? starTxt(ds.best) : 'Ikke løst ennå'} · ${ds.tries} forsøk${S.daily.streak > 1 && ds.won ? ' · ' + S.daily.streak + ' dager på rad' : ''}`;
+  shareText(txt);
+}
+/** Deler tekst med telefonens delingsmeny, ellers kopieres den. */
+export function shareText(txt) {
   const ok = () => toast('Kopiert', 'Lim inn resultatet der du vil dele det.'),
     bad = () => toast('Kunne ikke kopiere', txt.replace(/\n/g, ' · '));
   // Telefonens delingsmeny når den finnes, ellers utklippstavlen.
