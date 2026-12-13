@@ -42,7 +42,7 @@ import {
   startBattle,
   toRest,
 } from '../kamp/kamp.js';
-import { renderCtrls, renderEnd, wargame } from '../kamp/kontroller.js';
+import { renderCtrls, renderEnd, toggleMenu, wargame } from '../kamp/kontroller.js';
 import { renderReport } from '../kamp/rapport.js';
 import { shareDaily } from '../kampanje/dagens.js';
 import { AUG } from '../kampanje/fremstot.js';
@@ -255,6 +255,7 @@ document.addEventListener('click', (e) => {
     setSpeed(+t.dataset.v);
     renderCtrls();
   } else if (a === 'skip') skip();
+  else if (a === 'fmenu') toggleMenu();
   else if (a === 'wg') {
     tut('test');
     wargame();

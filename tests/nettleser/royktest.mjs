@@ -102,6 +102,13 @@ async function spill(navn, oppsett) {
     'formasjonen ble ikke byttet',
   );
   steg('plan valgt og formasjon byttet');
+  // På mobil ligger fart og innstillinger i en meny på kartet.
+  if (navn === 'mobil') {
+    await synlig('[data-act="fmenu"]').click();
+    assert.ok(await p.locator('.fmpanel').isVisible(), 'menyen på kartet åpnet seg ikke');
+    await synlig('[data-act="fmenu"]').click();
+    steg('menyen på kartet virker');
+  }
   await synlig('[data-act="skip"]').click();
   await p.waitForTimeout(3000);
   const res = await p.evaluate(() => JSON.parse(localStorage.getItem('dronefabrikken.v1')).last);
