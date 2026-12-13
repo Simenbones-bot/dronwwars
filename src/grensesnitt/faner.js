@@ -80,10 +80,14 @@ export function setTab(t, push) {
 export function syncBody() {
   const live = mode === 'run' || mode === 'ending';
   document.body.classList.toggle('live', S.tab === 'kamp' && live);
+  // Fanen styrer hva toppen viser på mobil (se spill.css).
+  document.body.dataset.tab = S.tab;
 }
 /* Hovedknappen: «Start kamp», eller neste steg når ingen droner er bestilt ennå. */
 function goBtn(c, run, blk) {
   const ns = !run && !blk && nextStep(c);
+  // Står spilleren allerede på fanen neste steg peker til, gjør knappen ingenting.
+  if (ns && ns.tab === S.tab) return '';
   if (ns) return `<button class="go" data-act="tab" data-v="${ns.tab}">${ns.label}</button>`;
   return `<button class="go" data-act="start" ${c.ok && !run && !blk ? '' : 'disabled'}>${run ? 'Kamp pågår' : 'Start kamp'}</button>`;
 }
