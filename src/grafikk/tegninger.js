@@ -231,7 +231,11 @@ export function partIcon(c, k) {
                   .join('')
               : k === 'scout'
                 ? `<circle r="6.5" fill="var(--panel)" stroke="${I}" stroke-width="2.3"/><circle r="2.8" fill="${Bl}"/>`
-                : `<path d="M-3 6.5 l-2 4 h10 l-2 -4z" fill="${I}"/><ellipse rx="4.8" ry="8" fill="${I}"/><rect x="-4.8" y="-3" width="9.6" height="2.4" fill="${Wm}"/>`;
+                : k === 'relay'
+                  ? `<line x1="0" y1="8" x2="0" y2="-6" stroke="${I}" stroke-width="2"/><circle cy="-7" r="2.2" fill="${Bl}"/><path d="M-6 -2 Q-8 -7 -6 -12 M6 -2 Q8 -7 6 -12" fill="none" stroke="${I}" stroke-width="1.6"/><rect x="-4" y="5" width="8" height="4" rx="1" fill="${I}"/>`
+                  : k === 'decoy'
+                    ? `<path d="M-5.5 7 L0 -9 L5.5 7z" fill="none" stroke="${I}" stroke-width="1.6" stroke-dasharray="2.4 1.6"/><circle cy="1.5" r="2.2" fill="${Wm}"/>`
+                    : `<path d="M-3 6.5 l-2 4 h10 l-2 -4z" fill="${I}"/><ellipse rx="4.8" ry="8" fill="${I}"/><rect x="-4.8" y="-3" width="9.6" height="2.4" fill="${Wm}"/>`;
   else g = addIcon(k, 0, 0, 1.3, 'var(--blue)');
   return `<svg viewBox="-12 -12 24 24" aria-hidden="true">${g}</svg>`;
 }
@@ -433,6 +437,12 @@ export function droneSVG(m, col, anim, edit) {
         .join('');
   else if (m.weapon === 'scout')
     g += `<circle cy="${f1(wy)}" r="6" fill="var(--panel)" stroke="${I}" stroke-width="2"/><circle cy="${f1(wy)}" r="2.8" fill="var(--blue)"/><circle cx="-1" cy="${f1(wy - 1)}" r=".8" fill="#fff"/>`;
+  // Relé: en kort mast med antenne foran på skroget.
+  else if (m.weapon === 'relay')
+    g += `<rect x="-3" y="${f1(-hl - 3)}" width="6" height="4" rx="1" fill="var(--panel2)" stroke="${I}" stroke-width="1.1"/><line x1="0" y1="${f1(-hl - 3)}" x2="0" y2="${f1(-hl - 14)}" stroke="${I}" stroke-width="1.6"/><circle cy="${f1(-hl - 15)}" r="2" fill="var(--blue)" stroke="${I}" stroke-width=".8"/>${[-1, 1].map((sd) => `<path d="M${sd * 5} ${f1(-hl - 8)} Q${sd * 8} ${f1(-hl - 13)} ${sd * 5} ${f1(-hl - 18)}" fill="none" stroke="${I}" stroke-width="1.2"/>`).join('')}`;
+  // Lokkedue: en lett skjerm formet som en stridsspiss, med radarreflektor.
+  else if (m.weapon === 'decoy')
+    g += `<path d="M-5 ${f1(-hl - 1)} L0 ${f1(-hl - 14)} L5 ${f1(-hl - 1)}z" fill="var(--sand)" stroke="${I}" stroke-width="1.1" stroke-dasharray="2 1.2"/><circle cy="${f1(-hl - 5)}" r="1.8" fill="var(--metal)" stroke="${I}" stroke-width=".7"/>`;
   else if (!m.weapon && edit)
     g += `<rect x="-5" y="${f1(-hl - 15)}" width="10" height="13" rx="2" ${DASH}/>`;
   // Tilleggsdeler som sitter oppå

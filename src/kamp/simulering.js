@@ -16,6 +16,16 @@ const W0 = W,
 /** Hvor havet begynner på et havkart med høyde h. */
 export const seaLine = (h) => Math.round(h * 0.6);
 export const MAXT = 150;
+/** Hvor langt en relédrone forsterker signalet. */
+export const RELE_R = 150;
+/** EK-puls: radius, hvor lenge den varer, og ventetid mellom hver. */
+export const PULS = { r: 170, varer: 7, vent: 20 };
+/** Hvor mange EK-pulser en side har: én per EK-mast som står. */
+export const pulsMaks = (b, s) =>
+  b.u.filter((u) => u.alive && u.kind === 'def' && u.type === 'ew' && u.side === s).length;
+/** Hvor mange EK-pulser som er brukt, og når neste kan sendes. */
+export const pulsBrukt = (b, s) => b.cmd[s].pn || 0;
+export const pulsKlar = (b, s) => b.cmd[s].pc || 0;
 /* Kampplanen spilleren velger før kampen, og formasjonene som kan byttes
    underveis. Uten plan (gamle kamper, motortesten) følger dronene ordren som
    står på hvert design, akkurat som før. */
@@ -484,7 +494,8 @@ function nearest(list, u, pred) {
     bd = 1e12;
   for (const e of list) {
     if (!e.alive || (pred && !pred(e))) continue;
-    const d = d2(u, e);
+    // Lokkeduer ser ut som angrepsdroner og blir valgt før de som er like nær.
+    const d = e.wp === 'decoy' && e.side !== u.side ? d2(u, e) * 0.3 : d2(u, e);
     if (d < bd) {
       bd = d;
       best = e;
@@ -787,7 +798,32 @@ function act(b, u, dt, L) {
     } else move(b, u, b.W / 2 + dir * 60, lane || MY(b) + Math.sin(u.ph * 2) * 120, dt, 0.7);
     return;
   }
-  const mates = L.dr[side].filter((e) => e.wp !== 'jam' && e.wp !== 'scout' && e.ammo > 0);
+  // Lokkedue: flyr foran angrepet og sirkler like utenfor fiendens luftvern, så
+  // det skyter på den i stedet for på de ekte dronene.
+  if (u.wp === 'decoy') {
+    if (rg) {
+      move(b, u, rx, ry, dt);
+      return;
+    }
+    const g = nearest(foeG, u) || eb,
+      sv = Math.sin(u.ph * 4 + u.id);
+    // Holder seg like foran de ekte angrepsdronene, så den når luftvernet samtidig med dem.
+    const M = L.dr[side].filter((e) => e.wp === 'kami' || e.wp === 'mg' || e.wp === 'bomb');
+    if (M.length) {
+      let mx = 0;
+      for (const e of M) mx += e.x;
+      mx /= M.length;
+      if (Math.abs(g.x - mx) > 200) {
+        move(b, u, mx + dir * 60, g.y + sv * 70, dt);
+        return;
+      }
+    }
+    move(b, u, g.x - dir * 95, g.y + sv * 70, dt);
+    return;
+  }
+  const mates = L.dr[side].filter(
+    (e) => e.wp !== 'jam' && e.wp !== 'scout' && e.wp !== 'relay' && e.wp !== 'decoy' && e.ammo > 0,
+  );
   let cx = ob.x + dir * 150,
     cy = MY(b);
   if (mates.length) {
@@ -815,7 +851,7 @@ function act(b, u, dt, L) {
     move(b, u, u.x + (dx / d) * 60 - dir * 20, u.y + (dy / d) * 60, dt);
     return;
   }
-  if (u.wp === 'jam') move(b, u, cx - dir * 40, cy + Math.sin(u.ph) * 20, dt);
+  if (u.wp === 'jam' || u.wp === 'relay') move(b, u, cx - dir * 40, cy + Math.sin(u.ph) * 20, dt);
   else move(b, u, mates.length ? cx + dir * 70 : b.W / 2, cy + Math.sin(u.ph * 2) * 50, dt);
 }
 /* Undervannsdroner. De går bare i havet, ser bare andre undervannsdroner og
@@ -1164,6 +1200,14 @@ function aiThink(b) {
   for (const di of b.q[o].concat(b.rq[o])) theirs += b.st[o].designs[di].cost;
   const ratio = mine / Math.max(1, theirs);
   if (b.rq[s].length && near >= 3) release(b, s);
+  // Fienden med EK-master sender EK-puls når minst fire radiodroner står samlet.
+  if (pulsMaks(b, s) > pulsBrukt(b, s) && b.t >= pulsKlar(b, s) && b.t >= 8) {
+    const R = b.u.filter(
+      (u) => u.alive && u.kind === 'drone' && !u.sub && u.side === o && u.link === 'radio',
+    );
+    if (R.some((u) => R.filter((e) => d2(u, e) < PULS.r * PULS.r).length >= 4))
+      command(b, s, 'pulse');
+  }
   if (ai.left <= 0 || b.t < ai.next) return;
   const C = b.cmd[s],
     go = (k, id) => {
@@ -1202,6 +1246,26 @@ export function command(b, side, k, id) {
     c.reg = 0;
   } else if (k === 'reserve') {
     if (!release(b, side)) return false;
+  } else if (k === 'pulse') {
+    // EK-puls: jammer fiendens radiodroner der de står tettest, i noen sekunder.
+    if (pulsBrukt(b, side) >= pulsMaks(b, side) || b.t < pulsKlar(b, side)) return false;
+    const R = b.u.filter(
+      (u) => u.alive && u.kind === 'drone' && !u.sub && u.side !== side && u.link === 'radio',
+    );
+    if (!R.length) return false;
+    let best = R[0],
+      bn = -1;
+    for (const u of R) {
+      const n = R.filter((e) => d2(u, e) < PULS.r * PULS.r).length;
+      if (n > bn) {
+        bn = n;
+        best = u;
+      }
+    }
+    c.pn = (c.pn || 0) + 1;
+    c.pc = b.t + PULS.vent;
+    if (!b.pz) b.pz = [];
+    b.pz.push({ s: side, x: Math.round(best.x), y: Math.round(best.y), til: b.t + PULS.varer });
   } else if (k === 'form') {
     const f = FORMS[id - 1];
     if (!f || !planOf(b, side) || b.form[side] === f) return false;
@@ -1273,13 +1337,19 @@ export function step(b, dt) {
       }
     }
   }
+  if (b.pz) for (const p of b.pz) if (p.til > b.t) L.jam[p.s].push({ x: p.x, y: p.y, r: PULS.r });
   for (let s = 0; s < 2; s++) {
     const jr = b.up[s].jam ? 0.75 : 1;
+    // Relédroner som ikke selv er jammet (fra forrige steg), forsterker signalet
+    // rundt seg, så egne radiodroner der ikke kan jammes.
+    const rel = L.dr[s].filter((r) => r.wp === 'relay' && !r.jam);
     for (const u of L.dr[s]) {
+      const rf =
+        rel.length && u.wp !== 'relay' && rel.some((r) => d2(u, r) < RELE_R * RELE_R) ? 0 : 1;
       u.jam =
         u.link === 'radio' &&
         L.jam[1 - s].some(
-          (j) => (u.x - j.x) ** 2 + (u.y - j.y) ** 2 < (j.r * jr * (u.st.ecm || 1)) ** 2,
+          (j) => (u.x - j.x) ** 2 + (u.y - j.y) ** 2 < (j.r * jr * (u.st.ecm || 1) * rf) ** 2,
         );
     }
   }

@@ -1,8 +1,8 @@
 {
- "data": "cde0ae26c42af4b5",
+ "data": "33ef4c67467a86ad",
  "kombinasjoner": "2a7966acc417169b",
- "antallKombinasjoner": 1458,
- "egenskaper": "16a0d81ad1589154",
+ "antallKombinasjoner": 1944,
+ "egenskaper": "ad3e3c7d3b85675e",
  "dagensOppdrag": "57a5447a5ef49ecf",
  "dagensOppdragEksempel": {
   "rule": "noord",
@@ -70,8 +70,8 @@
   "code": "Stormkast",
   "cmdr": "Major Vinter"
  },
- "motsvar": "2c76fa88bb3c7f1b",
- "regler": "b9111f9c17d156ec",
+ "motsvar": "375ca91726e17561",
+ "regler": "abd02620e0f32cc3",
  "kamper": [
   {
    "vinner": 0,
@@ -87,531 +87,531 @@
    "hvordan": "base",
    "tid": 34.25000000000019,
    "steg": 685,
-   "slutt": "efc2713c538c2013",
-   "underveis": "7ef1dff1932bfcb1",
+   "slutt": "b9c330de4bccc727",
+   "underveis": "93a203c219aefe5f",
    "uten_ordre": "097b040dd353a499"
   },
   {
    "vinner": 0,
-   "hvordan": "base",
-   "tid": 59.29999999999877,
-   "steg": 1186,
-   "slutt": "f047a3c06e7a63fb",
-   "underveis": "d0466a609523e795",
-   "uten_ordre": "ce64e9f60e4abd2d"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "base",
-   "tid": 36.150000000000084,
-   "steg": 723,
-   "slutt": "aaa638e5c1555d6b",
-   "underveis": "8f3ced80a0418026",
-   "uten_ordre": "8ac70d18cc3ccef2"
-  },
-  {
-   "vinner": 1,
    "hvordan": "tap",
-   "tid": 56.14999999999895,
-   "steg": 1123,
-   "slutt": "d9b22eeacb057377",
-   "underveis": "7d72a0e5fbb779e6",
-   "uten_ordre": "05d6cbf01848ea6b"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 45.299999999999564,
-   "steg": 906,
-   "slutt": "d6ad553458c5d852",
-   "underveis": "c22a8be014261d21",
-   "uten_ordre": "dcdb7d58fa7f3557"
-  },
-  {
-   "vinner": null,
-   "hvordan": "",
-   "tid": 3.599999999999995,
-   "steg": 72,
-   "slutt": "cf90b1c705e370f3",
-   "underveis": "7d0472dfbe5370a1",
-   "uten_ordre": "33bdc1eadd47298d"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 10.85000000000002,
-   "steg": 217,
-   "slutt": "c29addd3c711d0dd",
-   "underveis": "696e2e7c7c9ebbbb",
-   "uten_ordre": "f471dc63d5981dce"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "tap",
-   "tid": 61.649999999998634,
-   "steg": 1233,
-   "slutt": "61d064df5cdccafc",
-   "underveis": "8a8e4d52939822a0",
-   "uten_ordre": "902d5713bfe388df"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 51.29999999999922,
-   "steg": 1026,
-   "slutt": "52f3674c64387dd4",
-   "underveis": "de62820ac25647df",
-   "uten_ordre": "752976d14e6e69d7"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "tap",
-   "tid": 82.24999999999747,
-   "steg": 1645,
-   "slutt": "e925c7274bbbf0ed",
-   "underveis": "97fec62dc33cf04b",
-   "uten_ordre": "4ff94377d2aff0b9"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "tap",
-   "tid": 93.69999999999682,
-   "steg": 1874,
-   "slutt": "d648b659f9c1c206",
-   "underveis": "b2904c6060ae1218",
-   "uten_ordre": "91d6e2cc687d7d8c"
-  },
-  {
-   "vinner": null,
-   "hvordan": "",
-   "tid": 46.89999999999947,
-   "steg": 938,
-   "slutt": "0fe4931a9f099203",
-   "underveis": "b099b66c36c4bc86",
-   "uten_ordre": "7dde366adb82f42e"
+   "tid": 14.500000000000071,
+   "steg": 290,
+   "slutt": "43ae57c3867832aa",
+   "underveis": "4c7ddc3fedd0a98b",
+   "uten_ordre": "1ddc2b1fa5e81e47"
   },
   {
    "vinner": 0,
    "hvordan": "skade",
-   "tid": 44.6499999999996,
-   "steg": 893,
-   "slutt": "508f835ea8ada8fb",
-   "underveis": "8432db97d0e5e2d4",
-   "uten_ordre": "e32c16406c77d175"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 76.3499999999978,
-   "steg": 1527,
-   "slutt": "0335a2af6dc33fc5",
-   "underveis": "1745b52a8165e3e1",
-   "uten_ordre": "0693d3398b15af9a"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 47.14999999999946,
-   "steg": 943,
-   "slutt": "f3699cca391a2621",
-   "underveis": "ed67d97d28a3d615",
-   "uten_ordre": "e196b94fa4dc0981"
+   "tid": 72.54999999999802,
+   "steg": 1451,
+   "slutt": "72081cdfc2b7932f",
+   "underveis": "33d3ac5e700685d6",
+   "uten_ordre": "3e654188817c1407"
   },
   {
    "vinner": 0,
    "hvordan": "skade",
-   "tid": 93.74999999999682,
-   "steg": 1875,
-   "slutt": "f648b3f7c3c2700b",
-   "underveis": "9f53139d540fc97c",
-   "uten_ordre": "ea8fc262089395e4"
+   "tid": 46.349999999999504,
+   "steg": 927,
+   "slutt": "68d3e1bf1c0a61cd",
+   "underveis": "c1dac004bdceea00",
+   "uten_ordre": "f610f1caafb04d78"
   },
   {
    "vinner": 0,
-   "hvordan": "tap",
-   "tid": 46.89999999999947,
-   "steg": 938,
-   "slutt": "1b00c73b32eb31c1",
-   "underveis": "cfe7fd27cc51ea7b",
-   "uten_ordre": "325bc9708e291572"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "base",
-   "tid": 77.09999999999776,
-   "steg": 1542,
-   "slutt": "3ddf89ad26996d14",
-   "underveis": "626868dbecca26a2",
-   "uten_ordre": "1a733f7d2908a6f2"
-  },
-  {
-   "vinner": null,
-   "hvordan": "",
-   "tid": 65.29999999999843,
-   "steg": 1306,
-   "slutt": "48c30ac162288a30",
-   "underveis": "cfbceef62edea577",
-   "uten_ordre": "b91c95136e229a5e"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "tap",
-   "tid": 84.29999999999735,
-   "steg": 1686,
-   "slutt": "6613a81034ee9d6b",
-   "underveis": "547487fa1b34c924",
-   "uten_ordre": "d968eafe85f9795a"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "tap",
-   "tid": 122.1499999999952,
-   "steg": 2443,
-   "slutt": "12736ef32a99a87a",
-   "underveis": "1c0a2e8703ff9ce1",
-   "uten_ordre": "9000cc8937124a3b"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "base",
-   "tid": 53.4499999999991,
-   "steg": 1069,
-   "slutt": "214cbe9ea52528b9",
-   "underveis": "5174ff7b9dd5e610",
-   "uten_ordre": "2b0aacb144bd6289"
-  },
-  {
-   "vinner": 1,
    "hvordan": "tap",
    "tid": 46.149999999999515,
    "steg": 923,
-   "slutt": "3be6618e69962144",
-   "underveis": "bc1bf327e85bb5bc",
-   "uten_ordre": "245f3286de53be1f"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 7.149999999999983,
-   "steg": 143,
-   "slutt": "5f0891c9754f31a2",
-   "underveis": "bbea602eb8668601",
-   "uten_ordre": "584dbaf455000501"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "tap",
-   "tid": 45.39999999999956,
-   "steg": 908,
-   "slutt": "0edb1f17d656e195",
-   "underveis": "1cbb9d83c720cbc8",
-   "uten_ordre": "3b7552826ae3d839"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "skade",
-   "tid": 79.74999999999761,
-   "steg": 1595,
-   "slutt": "f61a769db78581bb",
-   "underveis": "51825182c3916171",
-   "uten_ordre": "ede25e11b9aaa731"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "base",
-   "tid": 42.34999999999973,
-   "steg": 847,
-   "slutt": "7b06aca0c5c2bee7",
-   "underveis": "930f3722aa68e787",
-   "uten_ordre": "c589cd4de16b23f0"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 61.84999999999862,
-   "steg": 1237,
-   "slutt": "76e034993f13dd32",
-   "underveis": "e74ef8638b659b05",
-   "uten_ordre": "75656f7c58668c1b"
+   "slutt": "e69b08d4ce52d585",
+   "underveis": "9918f64c65d0347b",
+   "uten_ordre": "15ae560c934acf33"
   },
   {
    "vinner": null,
    "hvordan": "",
-   "tid": 125.29999999999502,
-   "steg": 2506,
-   "slutt": "70f06c90f26bd69f",
-   "underveis": "e21fe79316e680e0",
-   "uten_ordre": "f1722bde1397832a"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 9.399999999999999,
-   "steg": 188,
-   "slutt": "701f13d95f20596b",
-   "underveis": "61a7e47578250835",
-   "uten_ordre": "bffe22b8e9e997cb"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "base",
-   "tid": 48.099999999999405,
-   "steg": 962,
-   "slutt": "33f819fa2aa55457",
-   "underveis": "00bae6111a6e0b13",
-   "uten_ordre": "10b5a52a39537aec"
+   "tid": 2.7499999999999982,
+   "steg": 55,
+   "slutt": "6ee777eb5e2e5e18",
+   "underveis": "e92d2b8a216ef1a8",
+   "uten_ordre": "f49fb5bf67d622c9"
   },
   {
    "vinner": 1,
    "hvordan": "skade",
-   "tid": 84.69999999999733,
-   "steg": 1694,
-   "slutt": "9fe3d12b9d8167aa",
-   "underveis": "781d7d47653bbbe6",
-   "uten_ordre": "d1dc77a073b7a2ba"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "skade",
-   "tid": 94.0999999999968,
-   "steg": 1882,
-   "slutt": "97c3d63a90649a71",
-   "underveis": "f0b0e8155651538e",
-   "uten_ordre": "7a647d7ca889d646"
-  },
-  {
-   "vinner": null,
-   "hvordan": "",
-   "tid": 2.3,
-   "steg": 46,
-   "slutt": "1be1724d787a3e83",
-   "underveis": "4ea040e3cd3db769",
-   "uten_ordre": "f00d19e68a32a218"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 20.70000000000016,
-   "steg": 414,
-   "slutt": "be2d85882b13a761",
-   "underveis": "007138bc7910eb8f",
-   "uten_ordre": "2a78b3380f37268e"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 73.14999999999799,
-   "steg": 1463,
-   "slutt": "bcfb63a0d60fcbe7",
-   "underveis": "9a11610da7255b3b",
-   "uten_ordre": "be5a7ac7f848129c"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 64.39999999999849,
-   "steg": 1288,
-   "slutt": "c927b3311535fb69",
-   "underveis": "b137cc1c52e3d67f",
-   "uten_ordre": "d4db84e337a7fe0d"
+   "tid": 14.750000000000075,
+   "steg": 295,
+   "slutt": "39340627ceba081b",
+   "underveis": "de38336c0750e842",
+   "uten_ordre": "496e445af643e7cd"
   },
   {
    "vinner": 1,
    "hvordan": "base",
-   "tid": 15.300000000000082,
-   "steg": 306,
-   "slutt": "4b1349c7adde3822",
-   "underveis": "c0c2adae39480d1f",
-   "uten_ordre": "76459166aaa0e1ed"
-  },
-  {
-   "vinner": null,
-   "hvordan": "",
-   "tid": 121.89999999999522,
-   "steg": 2438,
-   "slutt": "bc1ce98c82f92ab0",
-   "underveis": "bc42a5ff8a44cdcf",
-   "uten_ordre": "153d830dbc562284"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "skade",
-   "tid": 86.14999999999725,
-   "steg": 1723,
-   "slutt": "6582dd271455523c",
-   "underveis": "5e42d87cd2a9b4dd",
-   "uten_ordre": "ac49a8036bbfc0ff"
+   "tid": 23.250000000000195,
+   "steg": 465,
+   "slutt": "8706cd23d2b21134",
+   "underveis": "15f7ab1c403de812",
+   "uten_ordre": "ed4cb93c76c602e9"
   },
   {
    "vinner": 0,
-   "hvordan": "tap",
-   "tid": 54.09999999999906,
-   "steg": 1082,
-   "slutt": "0357c221b60272b2",
-   "underveis": "faba5572d3b2a32a",
-   "uten_ordre": "0360ffec3cc829c7"
+   "hvordan": "base",
+   "tid": 64.54999999999848,
+   "steg": 1291,
+   "slutt": "d346b297f0560492",
+   "underveis": "cde10d6201e10807",
+   "uten_ordre": "57fcb8b33cd24dc1"
   },
   {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 52.69999999999914,
-   "steg": 1054,
-   "slutt": "6661d5730231d66d",
-   "underveis": "f89abe09e6945b47",
-   "uten_ordre": "e70931493a90e7b1"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 70.19999999999816,
-   "steg": 1404,
-   "slutt": "d19340f920ada51c",
-   "underveis": "da97eba88d8a5ff6",
-   "uten_ordre": "c62e597ce52332fa"
+   "vinner": 0,
+   "hvordan": "skade",
+   "tid": 82.84999999999744,
+   "steg": 1657,
+   "slutt": "9f8c84b2e91a96d1",
+   "underveis": "5dcca1807f90ae17",
+   "uten_ordre": "474da22713434e0a"
   },
   {
    "vinner": null,
    "hvordan": "",
+   "tid": 46.74999999999948,
+   "steg": 935,
+   "slutt": "72169612d259f105",
+   "underveis": "4020a39f403e5a10",
+   "uten_ordre": "24759e7cb7e090b9"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
    "tid": 46.89999999999947,
    "steg": 938,
-   "slutt": "2af9920bd8a4f6f9",
-   "underveis": "7dee34ebb4ae011e",
-   "uten_ordre": "43708b6dd5fa83ff"
-  },
-  {
-   "vinner": null,
-   "hvordan": "",
-   "tid": 57.99999999999884,
-   "steg": 1160,
-   "slutt": "49f9519c80a1ab6e",
-   "underveis": "90831181b59b4eb6",
-   "uten_ordre": "bda4aaad86ad17d1"
-  },
-  {
-   "vinner": null,
-   "hvordan": "",
-   "tid": 80.79999999999755,
-   "steg": 1616,
-   "slutt": "28d5e172cf9dd7bf",
-   "underveis": "d14bc5074ee419b2",
-   "uten_ordre": "761fabb052e47b78"
+   "slutt": "2d95e2284bcbcf8e",
+   "underveis": "21334eabf49d195a",
+   "uten_ordre": "cd0387298d99aa3e"
   },
   {
    "vinner": 0,
-   "hvordan": "base",
-   "tid": 31.650000000000315,
-   "steg": 633,
-   "slutt": "38df7d7276133fe8",
-   "underveis": "92764e05a54ed43e",
-   "uten_ordre": "d6a84a622a3195cd"
+   "hvordan": "tap",
+   "tid": 45.999999999999524,
+   "steg": 920,
+   "slutt": "d8b741609622e90a",
+   "underveis": "0b55ac8e3f2e74a4",
+   "uten_ordre": "d0027c89cc629d46"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 8.949999999999992,
+   "steg": 179,
+   "slutt": "ede28e543ac45441",
+   "underveis": "20e52a125f59ddac",
+   "uten_ordre": "0265e04d0d862366"
+  },
+  {
+   "vinner": null,
+   "hvordan": "",
+   "tid": 47.14999999999946,
+   "steg": 943,
+   "slutt": "5d8102871b79b212",
+   "underveis": "ae911cee7e6b540b",
+   "uten_ordre": "81697612d6724eb2"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 146.39999999999904,
+   "steg": 2928,
+   "slutt": "5a49710be574184b",
+   "underveis": "591225fc156a09df",
+   "uten_ordre": "c54be06c26bb922f"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 58.14999999999883,
+   "steg": 1163,
+   "slutt": "512a7ff50ee52382",
+   "underveis": "93c317532b5f2d10",
+   "uten_ordre": "58c6132ac5269b1c"
   },
   {
    "vinner": 0,
    "hvordan": "tap",
    "tid": 44.29999999999962,
    "steg": 886,
-   "slutt": "f96701f63239b858",
-   "underveis": "83286cd1850c968c",
-   "uten_ordre": "1ac3901a376f7036"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "skade",
-   "tid": 46.24999999999951,
-   "steg": 925,
-   "slutt": "9bea3ae5ec38734f",
-   "underveis": "ebabcd31bc5a0a2d",
-   "uten_ordre": "5964c0fa0958815f"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "skade",
-   "tid": 56.04999999999895,
-   "steg": 1121,
-   "slutt": "5a0b1bea139fbddd",
-   "underveis": "99ffa1a357eceffb",
-   "uten_ordre": "4dbd88c0a4fc3263"
-  },
-  {
-   "vinner": 1,
-   "hvordan": "tap",
-   "tid": 18.450000000000127,
-   "steg": 369,
-   "slutt": "0ebf32cd0e6ad73b",
-   "underveis": "d0bb6199851fb63f",
-   "uten_ordre": "e6c0596ab63eb33d"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "base",
-   "tid": 92.1999999999969,
-   "steg": 1844,
-   "slutt": "bcb7a9564fb5672e",
-   "underveis": "b97faba03c4d0a44",
-   "uten_ordre": "076deeb5a8ac9aa4"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "tap",
-   "tid": 23.4500000000002,
-   "steg": 469,
-   "slutt": "b45834d3e3121ea7",
-   "underveis": "48bb59ba67963e28",
-   "uten_ordre": "9772be0aa79303a9"
+   "slutt": "f9073bcdf45b202b",
+   "underveis": "708129456ddbd766",
+   "uten_ordre": "d42d761ea7d7d6d0"
   },
   {
    "vinner": null,
    "hvordan": "",
-   "tid": 32.90000000000027,
-   "steg": 658,
-   "slutt": "32f86dbad719d0b6",
-   "underveis": "f88059859d298dca",
-   "uten_ordre": "f33a07cf6f7cf9c2"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "base",
-   "tid": 36.00000000000009,
-   "steg": 720,
-   "slutt": "c4e4e7bf3d6feb74",
-   "underveis": "bfdcf0b6b28230e6",
-   "uten_ordre": "bb5fa8ff54896091"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "skade",
-   "tid": 43.89999999999964,
-   "steg": 878,
-   "slutt": "486743b6d6c844cf",
-   "underveis": "3c95eaf9c4be5aa7",
-   "uten_ordre": "4434aa6f2f45622c"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "skade",
-   "tid": 73.39999999999797,
-   "steg": 1468,
-   "slutt": "d5f57895fed887d0",
-   "underveis": "1f6eeef3d0ac33d3",
-   "uten_ordre": "18f819240dc3593c"
-  },
-  {
-   "vinner": 0,
-   "hvordan": "skade",
-   "tid": 37.30000000000002,
-   "steg": 746,
-   "slutt": "97100a86da089495",
-   "underveis": "18b7c39394db01fd",
-   "uten_ordre": "7642b7a92f93d549"
+   "tid": 47.09999999999946,
+   "steg": 942,
+   "slutt": "9014a6414cca235f",
+   "underveis": "71310af072c59090",
+   "uten_ordre": "cfbbc7a87d55e5ce"
   },
   {
    "vinner": 1,
    "hvordan": "base",
-   "tid": 48.949999999999356,
-   "steg": 979,
-   "slutt": "b048ee5174d75def",
-   "underveis": "143987dc29cf3517",
-   "uten_ordre": "672ed3080c4bbbf4"
+   "tid": 39.74999999999988,
+   "steg": 795,
+   "slutt": "7f52ae1c3ac1e8ff",
+   "underveis": "3412e0dedb966321",
+   "uten_ordre": "4b0932ec643b64ec"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 88.7499999999971,
+   "steg": 1775,
+   "slutt": "21127d6ad61c3b54",
+   "underveis": "31cab7eacdaa54ed",
+   "uten_ordre": "8eb98ca3bd7ea39d"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "skade",
+   "tid": 45.74999999999954,
+   "steg": 915,
+   "slutt": "37212fb13cfea1f0",
+   "underveis": "f6b10978a799861b",
+   "uten_ordre": "c06e311532ff5260"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 45.799999999999535,
+   "steg": 916,
+   "slutt": "70e1c7fa020ce178",
+   "underveis": "c22282e04334a1af",
+   "uten_ordre": "9c285a14e62dd5bf"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 57.599999999998865,
+   "steg": 1152,
+   "slutt": "b50bf44a806d3054",
+   "underveis": "750e82087a0d212f",
+   "uten_ordre": "84f0b5e4a4ec2dc2"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 70.34999999999815,
+   "steg": 1407,
+   "slutt": "7d9bc786e0761663",
+   "underveis": "dc723c056a64390b",
+   "uten_ordre": "2c7f2224e4c97777"
+  },
+  {
+   "vinner": null,
+   "hvordan": "",
+   "tid": 1.1500000000000004,
+   "steg": 23,
+   "slutt": "a6a66c4b6d863059",
+   "underveis": "1883b1fb1aab7b85",
+   "uten_ordre": "833c90d926e0f4a8"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "skade",
+   "tid": 50.64999999999926,
+   "steg": 1013,
+   "slutt": "a27daef65b9a979d",
+   "underveis": "93b54d4a30e47097",
+   "uten_ordre": "35b8a79bd9b88c38"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 150.04999999999987,
+   "steg": 3001,
+   "slutt": "95ace134fd1cd785",
+   "underveis": "c309654f7e94e35e",
+   "uten_ordre": "bc9cc102acdd7b92"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 45.999999999999524,
+   "steg": 920,
+   "slutt": "434074496c40fd49",
+   "underveis": "280e50dbbe07d0f9",
+   "uten_ordre": "1d88d1b71dd44f56"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 10.000000000000007,
+   "steg": 200,
+   "slutt": "273e839a98c9e23e",
+   "underveis": "bf41a8128719f2a0",
+   "uten_ordre": "b6050d6f30eedcfd"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "skade",
+   "tid": 56.49999999999893,
+   "steg": 1130,
+   "slutt": "ffed3c95923c85a2",
+   "underveis": "0758d1d04412fea8",
+   "uten_ordre": "58d8e18aba18087a"
+  },
+  {
+   "vinner": null,
+   "hvordan": "",
+   "tid": 45.299999999999564,
+   "steg": 906,
+   "slutt": "32d6465af8278457",
+   "underveis": "0a7c9eb183210190",
+   "uten_ordre": "9e05a49440d14a82"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 87.54999999999717,
+   "steg": 1751,
+   "slutt": "6ea59d91ab996b7d",
+   "underveis": "df5e5a411f7627d7",
+   "uten_ordre": "5c6975048ccb581e"
+  },
+  {
+   "vinner": null,
+   "hvordan": "",
+   "tid": 87.0499999999972,
+   "steg": 1741,
+   "slutt": "8768c0a62006e09b",
+   "underveis": "031a61f1964fed2a",
+   "uten_ordre": "4bc91ba56ef96e3b"
+  },
+  {
+   "vinner": null,
+   "hvordan": "",
+   "tid": 101.69999999999636,
+   "steg": 2034,
+   "slutt": "779ddb19348290bc",
+   "underveis": "5f2c1209a93ac882",
+   "uten_ordre": "777b1ebfb03583de"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 11.700000000000031,
+   "steg": 234,
+   "slutt": "da5a6bfd06f81c2b",
+   "underveis": "fcb925906b13069b",
+   "uten_ordre": "1ef73a9d005b570e"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 112.79999999999573,
+   "steg": 2256,
+   "slutt": "ea94d3c229f42b35",
+   "underveis": "577e72223151d53a",
+   "uten_ordre": "7ac214c9ab4737cd"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "base",
+   "tid": 33.60000000000023,
+   "steg": 672,
+   "slutt": "d24fe0a6ad81185a",
+   "underveis": "a10802208353ce54",
+   "uten_ordre": "111fa32461ff971a"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 38.54999999999995,
+   "steg": 771,
+   "slutt": "016f4a8422676689",
+   "underveis": "e3114ecdbb38787f",
+   "uten_ordre": "b58c30962bddeb54"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 51.49999999999921,
+   "steg": 1030,
+   "slutt": "6f54744b03e8df34",
+   "underveis": "aa9a7840b675ffa4",
+   "uten_ordre": "196ae68257af20b9"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 16.5000000000001,
+   "steg": 330,
+   "slutt": "25079559a2636dae",
+   "underveis": "23cb5c466d2e077f",
+   "uten_ordre": "eb02cbdf6b811742"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 144.29999999999856,
+   "steg": 2886,
+   "slutt": "dc5a9ff3784772b6",
+   "underveis": "52cc290be841effe",
+   "uten_ordre": "81794a118d72fe0d"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "base",
+   "tid": 59.39999999999876,
+   "steg": 1188,
+   "slutt": "14b724187fb27046",
+   "underveis": "689e86b8e40e33ab",
+   "uten_ordre": "106186cef1e1f10a"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 46.59999999999949,
+   "steg": 932,
+   "slutt": "bb56fbc5deb79049",
+   "underveis": "fa8d5e3e03f568f1",
+   "uten_ordre": "11b83b4378caf70b"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 79.04999999999765,
+   "steg": 1581,
+   "slutt": "d2a3e8815fe2cab1",
+   "underveis": "d0ebe43b1478cb9f",
+   "uten_ordre": "25e57e3ced9615a3"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 12.450000000000042,
+   "steg": 249,
+   "slutt": "f8899811523fd8fa",
+   "underveis": "075353a0f583db90",
+   "uten_ordre": "a849798f49f912b8"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "skade",
+   "tid": 55.499999999998984,
+   "steg": 1110,
+   "slutt": "3515e40567d0ef3c",
+   "underveis": "5529420d5879d71c",
+   "uten_ordre": "85917c1784ce04b8"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "base",
+   "tid": 58.04999999999884,
+   "steg": 1161,
+   "slutt": "285c8acf61dcd500",
+   "underveis": "cd963ea743f2ebc0",
+   "uten_ordre": "08ef6608a17718f1"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 46.59999999999949,
+   "steg": 932,
+   "slutt": "d0e97f2905b815f4",
+   "underveis": "c9acee363e89ec62",
+   "uten_ordre": "658bd61ffd13dca7"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "skade",
+   "tid": 92.3499999999969,
+   "steg": 1847,
+   "slutt": "a55ea54585d96c54",
+   "underveis": "e86e42727f8a3496",
+   "uten_ordre": "7bb4defc08b4ec62"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "base",
+   "tid": 34.550000000000175,
+   "steg": 691,
+   "slutt": "20ae685c3d7891fc",
+   "underveis": "159b8d9956974952",
+   "uten_ordre": "3a7e1d8c342949de"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 56.9499999999989,
+   "steg": 1139,
+   "slutt": "8cb1005e761db757",
+   "underveis": "27ec8fe492c0af40",
+   "uten_ordre": "5a93a628c6f1d708"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "skade",
+   "tid": 25.850000000000232,
+   "steg": 517,
+   "slutt": "a36c33f1b9bce5e7",
+   "underveis": "98f2b0a1893101da",
+   "uten_ordre": "61afafdb70770ae0"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 45.449999999999555,
+   "steg": 909,
+   "slutt": "68a75006578d5f2a",
+   "underveis": "e1fdd93aa466f7f2",
+   "uten_ordre": "3fcb3ff7e7412f89"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "base",
+   "tid": 34.95000000000015,
+   "steg": 699,
+   "slutt": "b4c00cf18060ee00",
+   "underveis": "2943d58acaf1036d",
+   "uten_ordre": "74918b0249ef0756"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 30.7000000000003,
+   "steg": 614,
+   "slutt": "474e29996d886313",
+   "underveis": "9e31fff4426c3303",
+   "uten_ordre": "3bc7426d6e7b526c"
+  },
+  {
+   "vinner": null,
+   "hvordan": "",
+   "tid": 1.2500000000000004,
+   "steg": 25,
+   "slutt": "0dfdc7ce75e935ec",
+   "underveis": "980b95473ef9ef34",
+   "uten_ordre": "0d422779ffc60752"
+  },
+  {
+   "vinner": 0,
+   "hvordan": "tap",
+   "tid": 53.24999999999911,
+   "steg": 1065,
+   "slutt": "3fbaed606f3345f5",
+   "underveis": "3ec21f95c0df0758",
+   "uten_ordre": "97389e655eb0b66b"
+  },
+  {
+   "vinner": 1,
+   "hvordan": "tap",
+   "tid": 46.89999999999947,
+   "steg": 938,
+   "slutt": "54eb253688f9e5ab",
+   "underveis": "2608e8e38ae50058",
+   "uten_ordre": "87ac837ba61198cc"
   }
  ]
 }

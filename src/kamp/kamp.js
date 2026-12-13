@@ -246,6 +246,21 @@ export function startBattle() {
     mode: S.op === ENDLESS ? 'endless' : S.op === FREE ? 'free' : S.op === DAILY ? 'daily' : 'camp',
   });
 }
+/** EK-puls fra EK-mastene: jammer radiodronene der de står tettest. */
+export function sendPulse() {
+  if (!B || mode !== 'run' || RI.replay) return;
+  if (command(B, 0, 'pulse')) {
+    RI.kinds.pulse = 1;
+    sfx('cmd', 200, 1);
+    cmdKey = '';
+    renderCmds();
+    if (paused) {
+      draw();
+      hud();
+    }
+  } else
+    toast('Ingen EK-puls nå', 'Fienden har ingen radiostyrte droner i lufta, eller pulsen lader.');
+}
 export function sendRes() {
   if (!B || mode !== 'run' || RI.replay || !B.rq[0].length) return;
   if (command(B, 0, 'reserve')) {

@@ -21,7 +21,7 @@ import {
   speed,
   starsFor,
 } from './kamp.js';
-import { BEATS, formOf, run } from './simulering.js';
+import { BEATS, formOf, pulsBrukt, pulsKlar, pulsMaks, run } from './simulering.js';
 import { augButtons } from '../kampanje/fremstot.js';
 import {
   bopt,
@@ -169,6 +169,19 @@ const FIKON = {
 function fIkon(k) {
   return `<svg viewBox="0 0 24 12" width="24" height="12" aria-hidden="true">${FIKON[k].map((x, i) => `<circle cx="${x}" cy="${i === 1 ? 4 : 8}" r="2.2" fill="currentColor"/>`).join('')}</svg>`;
 }
+/** Knappen for EK-puls. Vises bare når du har EK-master på bakken. */
+function pulsState() {
+  if (!B.st[0].defs.ew || !B.st[0].defs.ew.built) return null;
+  const left = Math.max(0, pulsMaks(B, 0) - pulsBrukt(B, 0)),
+    vent = Math.max(0, Math.ceil(pulsKlar(B, 0) - B.t));
+  return { left, vent };
+}
+function pulseBtn(off, cls) {
+  const p = pulsState();
+  if (!p) return '';
+  const dis = off || !p.left || p.vent > 0;
+  return `<button class="${cls} puls" data-act="pulse" ${dis ? 'disabled' : ''}>EK-puls${cls === 'resbtn' ? '<br>' : ''}<small>${!p.left ? 'brukt opp' : p.vent > 0 ? `klar om ${p.vent} s` : `${p.left} igjen`}</small></button>`;
+}
 function sideHtml(off, act, max, cd, rq, auto, hint) {
   const f = formOf(B, 0);
   let h = '<div class="fcrow">';
@@ -177,7 +190,7 @@ function sideHtml(off, act, max, cd, rq, auto, hint) {
   const b = (k, lbl) =>
     `<button data-act="cmd" data-k="${k}" aria-pressed="${!!act[k]}" ${off || ((k !== 'focus' || !pickMode) && (cmdLeft <= 0 || cd > 0)) ? 'disabled' : ''}>${lbl}</button>`;
   h += `<div class="fc right" role="group" aria-label="Ordrer">${b('focus', 'Mål')}${b('regroup', 'Retrett')}${b('charge', 'Angrip')}</div></div>`;
-  h += `<div class="fcside">${RI.hadRes && rq ? `<button class="res" data-act="sendres" ${off ? 'disabled' : ''}>Send reserven<small>${rq} droner · ${auto} s</small></button>` : ''}<small>${RI.replay ? 'Reprise' : `Ordrer ${cmdLeft} av ${max}${cd > 0 && cmdLeft > 0 ? ` · ${Math.ceil(cd)} s` : ''}`}</small></div>`;
+  h += `<div class="fcside">${pulseBtn(off, 'res')}${RI.hadRes && rq ? `<button class="res" data-act="sendres" ${off ? 'disabled' : ''}>Send reserven<small>${rq} droner · ${auto} s</small></button>` : ''}<small>${RI.replay ? 'Reprise' : `Ordrer ${cmdLeft} av ${max}${cd > 0 && cmdLeft > 0 ? ` · ${Math.ceil(cd)} s` : ''}`}</small></div>`;
   if (hint) h += `<p class="fchint">${esc(hint)}</p>`;
   return h;
 }
@@ -206,6 +219,7 @@ export function renderCmds() {
       rq ? auto : 0,
       hint,
       formOf(B, 0),
+      pulsState(),
     ]);
   if (key === cmdKey) return;
   setCmdKey(key);
@@ -220,6 +234,7 @@ export function renderCmds() {
   el.innerHTML =
     formRow(off) +
     `<div class="cmds">${b('focus', 'Prioriter mål', 'tast F')}${b('regroup', 'Trekk tilbake', 'tast T')}${b('charge', 'Fullt angrep', 'tast A')}</div><p class="muted${hint ? ' tipline' : ''}" style="margin:6px 0 0;font-size:13px">${hint ? esc(hint) : RI.replay ? 'Ordrene spilles av slik du ga dem.' : `Ordrer igjen: ${cmdLeft} av ${max}${cd > 0 && cmdLeft > 0 ? ` · klar om ${Math.ceil(cd)} s` : ''}. Virker også på pause.`}</p>` +
+    pulseBtn(off, 'resbtn') +
     (RI.hadRes
       ? rq
         ? `<button class="resbtn" data-act="sendres" ${off ? 'disabled' : ''}>Send reserven: ${rq} droner${TOUCH ? '' : ' · tast R'}<br><small class="muted" style="font-weight:400">Går automatisk om ${auto} s</small></button>`
