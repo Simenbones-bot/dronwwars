@@ -30,7 +30,7 @@ const SCHOOL = [
     'cmd',
     'Gi en ordre',
     TOUCH
-      ? 'Under kamp: trykk «Prioriter mål» og så på en fiende, eller velg «Trekk tilbake» eller «Fullt angrep».'
+      ? 'Under kamp: trykk på mål-knappen og så på en fiende. Eller trekk dronene tilbake, eller gå til fullt angrep.'
       : 'Under kamp: F og klikk på en fiende, T for retrett, A for fullt angrep.',
     '',
   ],

@@ -466,6 +466,23 @@ export function defSVG(k) {
       ]
         .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="${I}"/>`)
         .join('');
+  else if (k === 'mine')
+    // Sjømine under vann: kule med horn
+    return `<svg viewBox="-56 -56 112 112" aria-hidden="true"><circle r="40" fill="var(--river)"/>${[
+      0, 1, 2, 3, 4, 5,
+    ]
+      .map((i) => {
+        const a = (i * Math.PI) / 3,
+          c = Math.cos(a),
+          sn = Math.sin(a);
+        return `<line x1="${(c * 14).toFixed(1)}" y1="${(sn * 14).toFixed(1)}" x2="${(c * 25).toFixed(1)}" y2="${(sn * 25).toFixed(1)}" stroke="${I}" stroke-width="4" stroke-linecap="round"/>`;
+      })
+      .join(
+        '',
+      )}<circle r="17" fill="var(--carbon)" stroke="${I}" stroke-width="3"/><circle r="6" fill="var(--blue)"/></svg>`;
+  else if (k === 'boat')
+    // Patruljebåt sett ovenfra
+    return `<svg viewBox="-56 -56 112 112" aria-hidden="true"><circle r="40" fill="var(--river)"/><path d="M-36 -11 H18 L38 0 L18 11 H-36 Z" fill="var(--metal)" stroke="${I}" stroke-width="3" stroke-linejoin="round"/><rect x="-22" y="-7" width="18" height="14" rx="2" fill="var(--blue)" stroke="${I}" stroke-width="2.5"/><circle cx="14" r="5" fill="var(--carbon)"/><path d="M14 0 H30" stroke="${I}" stroke-width="3.4" stroke-linecap="round"/></svg>`;
   else if (k === 'asw')
     // Sonarbøye i vannet med dypvannsbomber
     return `<svg viewBox="-56 -56 112 112" aria-hidden="true"><circle r="40" fill="var(--river)"/>${[

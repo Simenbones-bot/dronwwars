@@ -44,6 +44,13 @@ async function spill(navn, oppsett) {
   await p.waitForTimeout(600);
   steg('startsiden lastet');
 
+  // En ny spiller får neste steg på hovedknappen i stedet for en grå «Start kamp».
+  assert.match(
+    await synlig('#res [data-act="tab"][data-v="verksted"]').innerText(),
+    /Bygg en drone/,
+  );
+  steg('hovedknappen viser neste steg');
+
   // Bygg den tomme dronen ferdig i verkstedet.
   await synlig('#tabs [data-v="verksted"]').click();
   for (const [c, k] of [
@@ -95,11 +102,32 @@ async function spill(navn, oppsett) {
     'formasjonen ble ikke byttet',
   );
   steg('plan valgt og formasjon byttet');
+  // En ordre skal ikke stoppe kampen (kamploggen krasjet før på alle ordrer
+  // unntatt formasjon). Klokka må gå videre etterpå.
+  await synlig('[data-act="cmd"][data-k="regroup"]').click();
+  const klokke = await p.locator('#clock').innerText();
+  await p.waitForTimeout(1500);
+  assert.notEqual(await p.locator('#clock').innerText(), klokke, 'kampen stoppet etter en ordre');
+  steg('ordre gitt, kampen går videre');
+  // På mobil ligger fart og innstillinger i en meny på kartet.
+  if (navn === 'mobil') {
+    await synlig('[data-act="fmenu"]').click();
+    assert.ok(await p.locator('.fmpanel').isVisible(), 'menyen på kartet åpnet seg ikke');
+    await synlig('[data-act="fmenu"]').click();
+    steg('menyen på kartet virker');
+  }
   await synlig('[data-act="skip"]').click();
   await p.waitForTimeout(3000);
   const res = await p.evaluate(() => JSON.parse(localStorage.getItem('dronefabrikken.v1')).last);
   assert.ok(res, 'kampen lagret ikke noe resultat');
   steg('kampen er ferdig');
+  // Kampen føres inn på dronens første versjon (Mk I).
+  const ver = await p.evaluate(
+    () => JSON.parse(localStorage.getItem('dronefabrikken.v1')).designs[0].ver,
+  );
+  assert.equal(ver && ver.length && ver[0].mk, 1, 'kampen ble ikke ført på Mk I');
+  assert.equal(ver[0].b, 1);
+  steg('kampen er ført på Mk I');
 
   // Etterrapporten og de andre fanene skal tegnes uten feil.
   for (const t of ['rapport', 'forskning', 'verksted', 'fabrikk', 'kamp']) {
@@ -107,6 +135,19 @@ async function spill(navn, oppsett) {
     await p.waitForTimeout(150);
   }
   steg('alle faner tegnet');
+
+  // Etterrapporten har et dødskart over hvor dronene falt.
+  await synlig('#tabs [data-v="rapport"]').click();
+  assert.ok(await p.locator('.ddmap svg').count(), 'dødskartet mangler i etterrapporten');
+  steg('dødskart i etterrapporten');
+
+  // Endres delene etter en kamp, blir neste kamp Mk II.
+  await synlig('#tabs [data-v="verksted"]').click();
+  assert.ok(await synlig('.vers').isVisible(), 'versjonene vises ikke i verkstedet');
+  await synlig('[data-act="tcat"][data-c="motor"]').click();
+  await synlig('.part[data-c="motor"][data-k="std"]').click();
+  assert.match(await synlig('.dcard[aria-pressed="true"] .mk').innerText(), /Mk II/);
+  steg('ny versjon etter endring');
 
   // Lag en kode av fremgangen og les den inn igjen.
   await p.locator('.savebox summary').click();
@@ -142,6 +183,15 @@ async function spill(navn, oppsett) {
   );
   assert.equal(skrog, 'ubl', 'dronen ble ikke en undervannsdrone');
   steg('undervannsdrone i verkstedet');
+
+  // På havkart kan fabrikken bestille sjøminer og patruljebåter.
+  await synlig('#tabs [data-v="fabrikk"]').click();
+  await synlig('[data-act="def"][data-k="mine"][data-v="1"]').click();
+  await synlig('[data-act="def"][data-k="boat"][data-v="1"]').click();
+  const defs = await p.evaluate(() => JSON.parse(localStorage.getItem('dronefabrikken.v1')).defs);
+  assert.equal(defs.mine, 1);
+  assert.equal(defs.boat, 1);
+  steg('sjømine og patruljebåt bestilt');
 
   assert.deepEqual(feil, [], `feil i nettleseren (${navn})`);
   await browser.close();

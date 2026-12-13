@@ -405,6 +405,7 @@ export function bopt(duel) {
     syn: duel ? [true, true] : [true, false],
     ai: ai && { ...ai, pl: favPlan(ai.kind) },
     autoRes: 45,
+    spor: true,
     ...(op().map ? { map: op().map } : {}),
     ...(duel ? {} : { plan: [S.plan || 'attack', null], form: ['spre', null] }),
   };
@@ -504,6 +505,8 @@ export function renderOp() {
   // høyere opp. På større skjermer er de alltid åpne.
   const more = !MQ.matches || opMore;
   h += `<details class="opmore" id="opmore"${more ? ' open' : ''}><summary>${esc(cm.n)} · ${esc(W2.n)} · etterretning</summary>`;
+  // På mobil ligger oppdragsteksten her inne i stedet for over (se spill.css).
+  h += `<p class="briefin">${esc(o.brief)}</p>`;
   h += `<div class="cmdr">${badge(cm.r, 1)}<div><b>${esc(cm.n)}</b> <span class="k">${kd[0]}</span><q>${esc(cm.q[0])}</q><p>${kd[1]} Har ${cm.ai.n} ${cm.ai.n === 1 ? 'ordre' : 'ordrer'}${cm.ai.res ? ' og holder igjen en reserve' : ''}. Velger oftest planen «${PLANNAVN[favPlan(cm.ai.kind)][0]}»${cm.ai.kind === 'mirror' ? ', den som slår planen du brukte sist' : ''}.</p></div></div>`;
   if (S.op === FREE)
     h += `<div class="pick"><span class="muted">Motstander</span><div class="opts">${FOES.map((n, i) => `<button class="opt" data-act="ffoe" data-i="${i}" aria-pressed="${S.free.foe === i}"><b>${esc(n)}</b></button>`).join('')}</div>

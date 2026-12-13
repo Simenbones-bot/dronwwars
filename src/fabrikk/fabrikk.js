@@ -3,7 +3,7 @@
  * og brikker, og kortet «Din styrke» i kampfanen.
  */
 
-import { ALLDEF, DEF, totals } from './forsvar.js';
+import { ALLDEF, DEF, SEADEF, totals } from './forsvar.js';
 import { defSVG, droneSVG } from '../grafikk/tegninger.js';
 import { $, esc, fmt, TOUCH } from '../grensesnitt/hjelpere.js';
 import { mode } from '../kamp/kamp.js';
@@ -32,10 +32,10 @@ export function fleet() {
     defs: defsNow(),
   };
 }
-/** Bakkeforsvaret i ordre. Ubåtvern finnes bare på havkart. */
+/** Bakkeforsvaret i ordre. Ubåtvern, sjøminer og patruljebåter finnes bare på havkart. */
 function defsNow() {
   const d = { ...S.defs };
-  if (!seaOp()) delete d.asw;
+  if (!seaOp()) for (const k in SEADEF) delete d[k];
   return d;
 }
 /** Forsvarstypene som kan bestilles i valgt operasjon. */
@@ -111,6 +111,13 @@ export function check() {
       !rv &&
       !lk,
   };
+}
+/** Neste steg for en ny spiller når ingen droner er bestilt: { tab, label } eller null. */
+export function nextStep(c) {
+  if (c.ok || c.t.drones || c.lk || c.rv) return null;
+  return S.designs.some((d) => complete(d.m))
+    ? { tab: 'fabrikk', label: 'Bestill droner' }
+    : { tab: 'verksted', label: 'Bygg en drone' };
 }
 export function maxFit(st, left) {
   let n = Math.floor(left.c / st.cost);

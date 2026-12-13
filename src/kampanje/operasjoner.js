@@ -129,7 +129,7 @@ export const OPS = [
       n: 1,
     },
     wx: 'natt',
-    budget: 1700,
+    budget: 1850,
     hours: 50,
     chips: 8,
     brief: 'Et tungt forsvart knutepunkt. Fienden har gravd seg ned bak luftvern.',
@@ -207,7 +207,7 @@ export const OPS2 = [
         D('Vepsebol', 'mid', 'std', 'th', 'radio', 'light', 'mg', 3),
         AAL(3),
       ],
-      defs: { point: 1, area: 0, ew: 0, asw: 1 },
+      defs: { point: 1, area: 0, ew: 0, asw: 1, mine: 2 },
     },
   },
   {
@@ -225,7 +225,7 @@ export const OPS2 = [
     ],
     enemy: {
       designs: [HAI(4), AAL(5), D('Mygg', 'lite', 'eco', 'cam', 'radio', 'none', 'kami', 8)],
-      defs: { point: 0, area: 0, ew: 0, asw: 1 },
+      defs: { point: 0, area: 0, ew: 0, asw: 1, mine: 4 },
     },
   },
   {
@@ -239,7 +239,7 @@ export const OPS2 = [
     brief: 'Om natten flyr fiendens bombedroner lavt over vannet mot forsvaret vårt.',
     intel: [
       'Tunge bombedroner går etter bakkeforsvaret ditt først, også ubåtvernet.',
-      'Avskjærere eskorterer bombeflyene, og undervannsdroner følger etter.',
+      'Avskjærere eskorterer bombeflyene. En EK-mast ved basen jammer radiostyrte droner.',
     ],
     enemy: {
       designs: [
@@ -247,7 +247,7 @@ export const OPS2 = [
         D('Ørn', 'mid', 'std', 'th', 'radio', 'none', 'intc', 3),
         AAL(4),
       ],
-      defs: { point: 0, area: 1, ew: 0, asw: 1 },
+      defs: { point: 0, area: 1, ew: 1, asw: 1, mine: 2 },
     },
   },
   {
@@ -260,7 +260,7 @@ export const OPS2 = [
     chips: 10,
     brief: 'Fienden har gjort havnebyen til et fort, med luftvern på takene og ubåtvern i havna.',
     intel: [
-      'To punktforsvar og ubåtvern i havna er bekreftet.',
+      'Punktforsvar, EK-mast, en patruljebåt, ubåtvern og miner i havna er bekreftet.',
       'Pansrede kanondroner og torpedodroner holder seg nær basen.',
     ],
     enemy: {
@@ -269,7 +269,7 @@ export const OPS2 = [
         D('Ørn', 'mid', 'std', 'th', 'radio', 'none', 'intc', 2),
         HAI(2),
       ],
-      defs: { point: 2, area: 0, ew: 0, asw: 1 },
+      defs: { point: 1, area: 0, ew: 1, asw: 1, boat: 1, mine: 3 },
     },
   },
   {
@@ -292,7 +292,7 @@ export const OPS2 = [
         AAL(4),
         HAI(2),
       ],
-      defs: { point: 0, area: 0, ew: 1, asw: 1 },
+      defs: { point: 0, area: 0, ew: 1, asw: 1, boat: 1 },
     },
   },
   {
@@ -442,8 +442,10 @@ export function counter(prev, op) {
     if (subs >= 3) {
       def('asw', 1);
       spec(HAI(3));
-      why.push('Du brukte undervannsdroner, så fienden har ubåtvern og torpedodroner.');
+      def('mine', 3);
+      why.push('Du brukte undervannsdroner, så fienden har ubåtvern, miner og torpedodroner.');
     }
+    if (op.final) def('boat', 1);
     spec(AAL(4));
   }
   if (!why.length) why.push('Fienden har bygget en balansert styrke.');

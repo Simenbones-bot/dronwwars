@@ -8,6 +8,7 @@ import { renderWork } from '../grensesnitt/faner.js';
 import { DAILY, isC2 } from '../kampanje/kampanje.js';
 import { blankM } from '../verksted/deler.js';
 import { setTR, TR } from '../verksted/testbane.js';
+import { sig } from '../verksted/versjoner.js';
 
 export const KEY = 'dronefabrikken.v1';
 export function fresh() {
@@ -169,6 +170,10 @@ export function migrate() {
   // Lagringer fra før delene ble låst, beholder alle deler.
   if (S.allParts == null) S.allParts = true;
   if (!S.gfx) S.gfx = 'auto';
+  // Design som har kjempet før versjonene kom, får kampene sine som Mk I.
+  for (const d of S.designs || [])
+    if (d.rec && d.rec.b && !d.ver)
+      d.ver = [{ mk: 1, sig: sig(d.m), b: d.rec.b, w: null, k: d.rec.k, l: d.rec.l, kr: null }];
   if (S.ic === undefined) S.ic = null;
   if (!S.syn) S.syn = {};
   if (!S.run.aug) S.run.aug = {};

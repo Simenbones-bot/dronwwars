@@ -149,9 +149,9 @@ export const MOD = {
   weapon: {
     kami: {
       n: 'Kamikaze',
-      d: 'Stuper inn i målet. Stor skade, men bare én gang.',
+      d: 'Stuper inn i målet. Stor skade, men bare én gang. På et lett skrog er sprengladningen mindre.',
       w: 1,
-      c: 15,
+      c: 20,
       t: 0.2,
       gr: 1,
     },
@@ -499,5 +499,8 @@ export function stats(m) {
         }
       : {}),
     ...(f.sub ? { sub: 1 } : {}),
+    // Et lett skrog bærer en mindre sprengladning: 70 % skade mot bakkemål og
+    // 60 % mot droner. Slik vinner ikke en billig sverm alt alene.
+    ...(m.weapon === 'kami' && m.frame === 'lite' ? { wh: 0.7, whd: 0.6 } : {}),
   };
 }

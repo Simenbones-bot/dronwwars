@@ -3,7 +3,7 @@
  * sluttkortet over kartet.
  */
 
-import { check, fleet, noHarm } from '../fabrikk/fabrikk.js';
+import { check, fleet, nextStep, noHarm } from '../fabrikk/fabrikk.js';
 import { resize } from '../grafikk/kart.js';
 import { $, clone, esc, MQ, TOUCH } from '../grensesnitt/hjelpere.js';
 import {
@@ -45,12 +45,20 @@ const lastOp = () => campNo(S.op) === campOps(S.op).length - 1;
 import { S, save } from '../lagring/lagring.js';
 
 let wgBusy = false;
+/** Om «Innstillinger» er åpen, så den holder seg åpen når panelet tegnes på nytt. */
+let setOpen = false;
+/** Om menyen på kartet (mobil) er åpen. */
+let menuOpen = false;
+export function toggleMenu(v) {
+  menuOpen = v === undefined ? !menuOpen : v;
+  renderCtrls();
+}
 export function renderCtrls() {
   const c = check(),
     run = mode === 'run' || mode === 'ending';
   let h = '';
-  const sp = `<div class="seg" role="group" aria-label="Fart">${[1, 2, 4].map((v) => `<button data-act="speed" data-v="${v}" aria-pressed="${speed === v}">${v}×</button>`).join('')}</div>`;
-  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div><button class="ghost" data-act="gfx" aria-pressed="${S.gfx === 'enkel'}" title="Enkel grafikk tegner slagmarken med lavere oppløsning og færre partikler, så kampen går jevnere på svake telefoner.">Grafikk: ${S.gfx === 'enkel' ? 'enkel' : 'auto'}</button><button class="ghost" data-act="testall" aria-pressed="${!!S.testAll}" title="Testmodus åpner alle operasjoner i begge kampanjer og alle deler. Fremgangen din beholdes når du skrur den av.">Alle nivåer: ${S.testAll ? 'åpne' : 'vanlig'}</button>`;
+  const sp = `<div class="seg spd" role="group" aria-label="Fart">${[1, 2, 4].map((v) => `<button data-act="speed" data-v="${v}" aria-pressed="${speed === v}">${v}×</button>`).join('')}</div>`;
+  const extra = `<div class="duo"><button class="ghost" data-act="sound" aria-pressed="${S.sound}">Lyd<span class="lg">:</span> ${S.sound ? 'på' : 'av'}</button>${document.fullscreenEnabled ? '<button class="ghost" data-act="fs">Fullskjerm</button>' : ''}</div><details class="settings"${setOpen ? ' open' : ''}><summary>Innstillinger</summary><div class="ctrls"><button class="ghost" data-act="gfx" aria-pressed="${S.gfx === 'enkel'}" title="Enkel grafikk tegner slagmarken med lavere oppløsning og færre partikler, så kampen går jevnere på svake telefoner.">Grafikk: ${S.gfx === 'enkel' ? 'enkel' : 'auto'}</button><button class="ghost" data-act="testall" aria-pressed="${!!S.testAll}" title="Testmodus åpner alle operasjoner i begge kampanjer og alle deler. Fremgangen din beholdes når du skrur den av.">Alle nivåer: ${S.testAll ? 'åpne' : 'vanlig'}</button></div></details>`;
   if (run) {
     h += `<button class="go alt" data-act="pause" ${mode === 'ending' ? 'disabled' : ''}>${paused ? 'Fortsett' : 'Pause'}</button><div id="cmds"></div>${sp}<button class="ghost" data-act="skip" ${mode === 'ending' ? 'disabled' : ''}><span class="lg">Hopp til resultatet</span><span class="sh">Hopp over</span></button>${extra}`;
     if (RI.label) h += `<p class="muted" style="margin:0">${esc(RI.label)}</p>`;
@@ -61,25 +69,71 @@ export function renderCtrls() {
       h += `<p style="margin:0;color:var(--blue);font-weight:600">Velg en forsterkning i operasjonskortet før neste runde.</p>`;
     else {
       h += planPick();
-      h += `<button class="go" data-act="start" ${c.ok ? '' : 'disabled'}>${mode === 'done' ? 'Ny kamp' : 'Start kamp'}</button>`;
+      const ns = nextStep(c);
+      h += ns
+        ? `<button class="go" data-act="tab" data-v="${ns.tab}">${ns.label}</button>`
+        : `<button class="go" data-act="start" ${c.ok ? '' : 'disabled'}>${mode === 'done' ? 'Ny kamp' : 'Start kamp'}</button>`;
       if (!c.ok)
         h += `<p class="warn" style="margin:0">${c.lk ? esc(c.lk) : c.rv ? 'Dagens regel: ' + esc(c.rv) : c.t.drones ? 'Styrken er over grensene. Juster i fabrikken.' : 'Fabrikken har ingen droner i ordre.'}</p>`;
       else if (noHarm(fleet())) h += `<p class="warn" style="margin:0">${esc(noHarm(fleet()))}</p>`;
     }
     h += sp + extra;
     if (S.op !== FREE && S.op !== DAILY)
-      h += `<div><span class="muted">Vanskelighetsgrad</span><div class="seg" style="margin-top:4px">${DIFF.map((n, i) => `<button data-act="diff" data-v="${i}" aria-pressed="${S.diff === i}">${n}</button>`).join('')}</div></div>`;
-    h += `<button class="ghost" data-act="wg" ${(S.op === FREE || S.wg > 0) && c.ok && !wgBusy ? '' : 'disabled'}>Krigsspill: simuler 20 kamper (${S.op === FREE ? 'ubegrenset' : S.wg + ' igjen'})</button>`;
+      h += `<div class="diffbox"><span class="muted">Vanskelighetsgrad</span><div class="seg" style="margin-top:4px">${DIFF.map((n, i) => `<button data-act="diff" data-v="${i}" aria-pressed="${S.diff === i}">${n}</button>`).join('')}</div></div>`;
+    h += `<button class="ghost wgbtn" data-act="wg" ${(S.op === FREE || S.wg > 0) && c.ok && !wgBusy ? '' : 'disabled'}>Krigsspill: simuler 20 kamper (${S.op === FREE ? 'ubegrenset' : S.wg + ' igjen'})</button>`;
     if (wgBusy) h += `<p class="wg" id="wgp">Simulerer …</p>`;
     else if (S.wgRes)
       h += `<p class="wg"><b>${S.wgRes.w} av ${S.wgRes.n}</b> seire, ${S.wgRes.d} uavgjort. ${S.wgRes.note}</p>`;
     else
-      h += `<p class="muted" style="margin:0">Krigsspill tester oppsettet mot den forventede trusselen uten å bruke opp styrken. I kamp har du ${cmdMax()} ordrer.</p>`;
+      h += `<p class="muted wgtxt" style="margin:0">Krigsspill tester oppsettet mot den forventede trusselen uten å bruke opp styrken. I kamp har du ${cmdMax()} ordrer.</p>`;
   }
   $('ctrls').innerHTML = h;
+  fieldMenu(run);
+  const st = $('ctrls').querySelector('.settings');
+  if (st) st.addEventListener('toggle', () => (setOpen = st.open));
   setCmdKey('');
   if (run) renderCmds();
   else sideCtl(false);
+}
+/* Små symboler til menyen på kartet. Streker i currentColor, 24×24. */
+const MI = {
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>',
+  skip: '<path d="M5 5l9 7-9 7zM18 5v14"/>',
+  lydpaa:
+    '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+  lydav: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+  meny: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  lukk: '<path d="M6 6l12 12M18 6L6 18"/>',
+};
+const mi = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${MI[k]}</svg>`;
+/* Menyen på kartet på mobil: symboler for pause, fart, hopp over, lyd og en
+   meny som kan foldes ut med resten av innstillingene. På bred skjerm er den
+   skjult, og kontrollpanelet ved siden av kartet brukes som før. */
+function fieldMenu(run) {
+  const el = $('fieldmenu');
+  if (!el) return;
+  const end = mode === 'ending',
+    nxt = speed === 1 ? 2 : speed === 2 ? 4 : 1;
+  let h = '<div class="fmbar">';
+  if (run)
+    h +=
+      `<button class="fmi" data-act="pause" aria-label="${paused ? 'Fortsett' : 'Pause'}" ${end ? 'disabled' : ''}>${mi(paused ? 'play' : 'pause')}</button>` +
+      `<button class="fmi fmtxt" data-act="speed" data-v="${nxt}" aria-label="Fart ${speed}×, trykk for ${nxt}×">${speed}×</button>` +
+      `<button class="fmi" data-act="skip" aria-label="Hopp til resultatet" ${end ? 'disabled' : ''}>${mi('skip')}</button>`;
+  h += `<button class="fmi" data-act="sound" aria-pressed="${S.sound}" aria-label="Lyd ${S.sound ? 'på' : 'av'}">${mi(S.sound ? 'lydpaa' : 'lydav')}</button>`;
+  h += `<button class="fmi" data-act="fmenu" aria-expanded="${menuOpen}" aria-label="${menuOpen ? 'Lukk menyen' : 'Meny'}">${mi(menuOpen ? 'lukk' : 'meny')}</button></div>`;
+  if (menuOpen) {
+    h += `<div class="fmpanel" role="dialog" aria-label="Meny"><span class="muted">Fart</span><div class="seg" role="group" aria-label="Fart">${[1, 2, 4].map((v) => `<button data-act="speed" data-v="${v}" aria-pressed="${speed === v}">${v}×</button>`).join('')}</div>`;
+    if (!run && S.op !== FREE && S.op !== DAILY)
+      h += `<span class="muted">Vanskelighetsgrad</span><div class="seg" role="group" aria-label="Vanskelighetsgrad">${DIFF.map((n, i) => `<button data-act="diff" data-v="${i}" aria-pressed="${S.diff === i}">${n}</button>`).join('')}</div>`;
+    h += `<button class="ghost" data-act="gfx" aria-pressed="${S.gfx === 'enkel'}">Grafikk: ${S.gfx === 'enkel' ? 'enkel' : 'auto'}</button>`;
+    h += `<button class="ghost" data-act="testall" aria-pressed="${!!S.testAll}">Alle nivåer: ${S.testAll ? 'åpne' : 'vanlig'}</button>`;
+    if (document.fullscreenEnabled) h += `<button class="ghost" data-act="fs">Fullskjerm</button>`;
+    if (run && RI.label) h += `<p class="muted">${esc(RI.label)}</p>`;
+    h += '</div>';
+  }
+  el.innerHTML = h;
 }
 /* Valg av plan før kampen: tre store knapper og hva den valgte gjør. */
 export function planPick() {

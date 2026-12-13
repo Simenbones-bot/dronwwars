@@ -133,6 +133,9 @@ export function battle(blue, red, seed, opt) {
   }
   // Plan og formasjon legges bare til når kampen har plan, så tilstanden til
   // gamle kamper (og motortesten) er uendret.
+  // Dødskartet i etterrapporten: hvor droner og forsvar falt. Bare med opt.spor,
+  // så tilstanden i motortesten er som før.
+  if (opt.spor) b.dd = [];
   if (opt.plan) {
     b.form = [null, null];
     b.plan = [opt.plan[0] || null, opt.plan[1] || null];
@@ -226,6 +229,44 @@ export function battle(blue, red, seed, opt) {
           cd: R() * 0.5,
           alive: true,
         });
+    if (sea) {
+      // Patruljebåter går fram og tilbake foran havnen.
+      for (let i = 0; i < (F.defs.boat || 0); i++) {
+        const x0 = bx + dir * 140,
+          x1 = bx + dir * 420;
+        reg(b, {
+          kind: 'def',
+          type: 'boat',
+          side,
+          x: x0 + (x1 - x0) * (0.3 + 0.4 * (i % 2)),
+          y: sea + 95 + (i % 3) * 45,
+          px: [Math.min(x0, x1), Math.max(x0, x1)],
+          vd: i % 2 ? -1 : 1,
+          hp: SEADEF.boat.hp,
+          maxhp: SEADEF.boat.hp,
+          r: 14,
+          cd: R() * 0.5,
+          acd: R(),
+          alive: true,
+        });
+      }
+      // Sjøminer i et belte foran havnen. De ligger i L.mine, ikke i L.defs,
+      // så ingen kan sikte på dem.
+      for (let i = 0; i < (F.defs.mine || 0); i++)
+        reg(b, {
+          kind: 'def',
+          type: 'mine',
+          mine: 1,
+          side,
+          x: bx + dir * (230 + (i >> 1) * 48 + (i % 2) * 22),
+          y: sea + 22 + ((i * 3) % 5) * 22,
+          hp: 1,
+          maxhp: 1,
+          r: 6,
+          cd: 0,
+          alive: true,
+        });
+    }
     const mx = Math.max(0, ...F.designs.map((d) => d.count));
     const ares = (side === 1 && b.ai && b.ai.res) || 0;
     for (let i = 0; i < mx; i++)
@@ -239,6 +280,19 @@ export function battle(blue, red, seed, opt) {
   });
   trace(b);
   return b;
+}
+/** Fører et tap inn på dødskartet: sted, side, design og hva som tok det. */
+function spor(b, u, aw) {
+  b.dd.push({
+    t: Math.round(b.t * 10) / 10,
+    x: Math.round(u.x),
+    y: Math.round(u.y),
+    s: u.side,
+    k: u.kind,
+    di: u.kind === 'drone' ? u.di : -1,
+    ty: u.kind === 'def' ? u.type : '',
+    aw,
+  });
 }
 function nm(b, u) {
   return u.kind === 'drone'
@@ -301,6 +355,9 @@ function launch(b, side) {
 }
 /** Høyden basene står på: midt på kartet, eller over kysten på havkart. */
 const MY = (b) => (b.sea ? b.sea - 95 : b.H / 2);
+/* Sprengladningen til en kamikazedrone: mindre på lette skrog (se stats). */
+const whOf = (u) => u.st.wh || 1;
+const whDr = (u) => u.st.whd || 1;
 const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 function evOf(b, t) {
   if (t.kind !== 'drone') return 0;
@@ -383,6 +440,7 @@ function hurt(b, src, t, amt) {
     });
     if (t.kind === 'drone') b.st[t.side].designs[t.di].lost++;
     else if (t.kind === 'def') b.st[t.side].defs[t.type].lost++;
+    if (b.dd) spor(b, t, src.kind === 'drone' ? src.wp : src.type || 'base');
   }
 }
 function move(b, u, tx, ty, dt, mult) {
@@ -525,7 +583,7 @@ function act(b, u, dt, L) {
       for (const g of L.gr[foe]) {
         if (g.alive && d2(u, g) < (g.r + 6) ** 2) {
           if (R() < Math.min(0.95, u.st.acc + 0.3) * 0.35)
-            hurt(b, u, g, 55 * (u.st.gm || 1) * (b.up[side].kami || 1));
+            hurt(b, u, g, 55 * whOf(u) * (u.st.gm || 1) * (b.up[side].kami || 1));
           boom(b, u, 1);
           return;
         }
@@ -577,13 +635,13 @@ function act(b, u, dt, L) {
       if (t.kind === 'drone') {
         if (u.cd <= 0) {
           if (R() < (u.st.acc + 0.05 + (u.st.ha || 0) + pb(b, u, t)) * (1 - evOf(b, t))) {
-            hurt(b, u, t, 55 * (b.up[side].kami || 1));
+            hurt(b, u, t, 55 * whDr(u) * (b.up[side].kami || 1));
             boom(b, u);
           } else u.cd = 0.8;
         }
       } else {
         if (R() < Math.min(0.95, u.st.acc + 0.3))
-          hurt(b, u, t, 55 * (u.st.gm || 1) * (b.up[side].kami || 1));
+          hurt(b, u, t, 55 * whOf(u) * (u.st.gm || 1) * (b.up[side].kami || 1));
         boom(b, u, 1);
       }
     }
@@ -778,19 +836,25 @@ function subAct(b, u, dt, L) {
     b.st[side].designs[u.di].bat++;
     b.st[side].designs[u.di].lost++;
     b.ev.push({ t: b.t, k: 'bat', s: side, v: nm(b, u) });
+    if (b.dd) spor(b, u, 'bat');
     return;
   }
   if (u.cd > 0) u.cd -= dt;
   u.ph += dt * 0.15;
   const vis = (e) => sees(b, u, e),
     foeS = L.sub[foe],
-    foeA = L.defs[foe].filter((g) => g.type === 'asw'),
+    // Torpedoer går også etter patruljebåter. Kamikaze-ubåter tar dem bare på ordre.
+    foeA = L.defs[foe].filter((g) => g.type === 'asw' || (g.type === 'boat' && u.wp === 'torp')),
     CM = b.cmd[side],
     rg = CM.reg > b.t,
     ord = CM.chg > b.t ? 'attack' : u.order,
     home = { x: op.x + dir * 150, y: op.y + (((u.id * 0.618) % 1) - 0.5) * 80 };
   let fo = CM.fo && CM.fu > b.t ? b.byId[CM.fo] : null;
-  if (fo && (!fo.alive || !(fo.sub || fo.type === 'asw' || fo.kind === 'base'))) fo = null;
+  if (
+    fo &&
+    (!fo.alive || !(fo.sub || fo.type === 'asw' || fo.type === 'boat' || fo.kind === 'base'))
+  )
+    fo = null;
   // Basen treffes gjennom havnen: målet er havnen, skaden går til basen.
   const portT = eb.alive ? { x: ep.x, y: ep.y, r: 18, port: 1 } : null;
   const pick = () => {
@@ -874,10 +938,70 @@ function boom(b, u, g) {
     g: g ? 1 : 0,
   });
 }
+/* Sjømina sprenger når en fiendtlig undervannsdrone kommer nær, og skader
+   alle undervannsdroner i sprengradiusen. Den brukes opp, men regnes ikke som tapt. */
+function mineAct(b, u, L) {
+  const k = SEADEF.mine,
+    foeS = L.sub[1 - u.side];
+  if (!foeS.some((e) => e.alive && d2(u, e) < k.rng * k.rng)) return;
+  u.alive = false;
+  b.fx.push({ k: 'boom', x: u.x, y: u.y, r: 26, a: 0, s: u.side, g: 1 });
+  b.fx.push({ k: 'dc', x: u.x, y: u.y, a: 0, s: u.side });
+  for (const e of foeS) {
+    if (!e.alive) continue;
+    const d = Math.sqrt(d2(u, e));
+    if (d < k.blast) hurt(b, u, e, k.dmg * (1 - (0.5 * d) / k.blast));
+  }
+}
+/* Patruljebåten: går fram og tilbake, skyter på luftdroner og slipper
+   dypvannsbomber på undervannsdroner. */
+function boatAct(b, u, dt, L) {
+  const R = b.R,
+    k = SEADEF.boat,
+    foe = 1 - u.side;
+  u.x += u.vd * k.spd * dt;
+  if (u.x < u.px[0]) u.vd = 1;
+  if (u.x > u.px[1]) u.vd = -1;
+  if (u.cd > 0) u.cd -= dt;
+  if (u.acd > 0) u.acd -= dt;
+  if (u.acd <= 0) {
+    const s = nearest(L.sub[foe], u, (e) => d2(u, e) < k.asw * k.asw);
+    if (s) {
+      u.acd = k.acd;
+      const hit = R() < 0.55 * (1 - evOf(b, s));
+      b.fx.push({
+        k: 'dc',
+        x: s.x + (hit ? 0 : (R() - 0.5) * 30),
+        y: s.y + (hit ? 0 : (R() - 0.5) * 30),
+        a: 0,
+        s: u.side,
+      });
+      if (hit) hurt(b, u, s, k.adm);
+    }
+  }
+  if (u.cd > 0) return;
+  const t = nearest(L.dr[foe], u, (e) => d2(u, e) < k.rng * k.rng);
+  if (!t) return;
+  u.cd = k.cd;
+  u.ax = t.x;
+  u.ay = t.y;
+  const hit = R() < k.acc * (1 - evOf(b, t));
+  b.fx.push({
+    k: 'tr',
+    x: u.x,
+    y: u.y,
+    x2: t.x + (hit ? 0 : (R() - 0.5) * 14),
+    y2: t.y + (hit ? 0 : (R() - 0.5) * 14),
+    a: 0,
+    s: u.side,
+  });
+  if (hit) hurt(b, u, t, k.dmg);
+}
 function defAct(b, u, dt, L) {
   const R = b.R,
     foe = 1 - u.side,
     D = L.dr[foe];
+  if (u.type === 'boat') return boatAct(b, u, dt, L);
   if (u.cd > 0) u.cd -= dt;
   if (u.cd > 0) return;
   if (u.kind === 'base') {
@@ -1122,10 +1246,12 @@ export function step(b, dt) {
     gr: [[], []],
     jam: [[], []],
     sub: [[], []],
+    mine: [[], []],
   };
   for (const u of b.u) {
     if (!u.alive) continue;
     if (u.sub) L.sub[u.side].push(u);
+    else if (u.mine) L.mine[u.side].push(u);
     else if (u.kind === 'drone') {
       L.dr[u.side].push(u);
       if (u.wp === 'jam')
@@ -1167,6 +1293,7 @@ export function step(b, dt) {
   for (let s = 0; s < 2; s++) for (const u of L.dr[s]) if (u.alive) act(b, u, dt, L);
   for (let s = 0; s < 2; s++) for (const u of L.sub[s]) if (u.alive) subAct(b, u, dt, L);
   for (let s = 0; s < 2; s++) for (const u of L.gr[s]) if (u.alive) defAct(b, u, dt, L);
+  for (let s = 0; s < 2; s++) for (const u of L.mine[s]) mineAct(b, u, L);
   b.u = b.u.filter((u) => u.alive || u.kind === 'base');
   for (const f of b.fx) f.a += dt;
   b.fx = b.fx.filter(

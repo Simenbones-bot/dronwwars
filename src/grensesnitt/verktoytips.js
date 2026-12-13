@@ -23,7 +23,7 @@ export function pickAt(e, foe) {
   let best = null,
     bd = Math.max(foe ? 20 : 10, (foe ? 34 : 16) / K) ** 2;
   for (const u of B.u) {
-    if (!u.alive || (!foe && u.kind === 'base') || (foe && u.side !== 1)) continue;
+    if (!u.alive || u.mine || (!foe && u.kind === 'base') || (foe && u.side !== 1)) continue;
     const rr = u.kind === 'base' ? 28 : 0,
       d = Math.max(0, Math.hypot(u.x - lx, u.y - ly) - rr) ** 2;
     if (d < bd) {

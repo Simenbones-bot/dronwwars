@@ -3,6 +3,7 @@
  * lytter på document avgjør hva som skal skje.
  */
 
+import { ALLDEF } from '../fabrikk/forsvar.js';
 import {
   check,
   limits,
@@ -41,8 +42,9 @@ import {
   startBattle,
   toRest,
 } from '../kamp/kamp.js';
-import { renderCtrls, renderEnd, wargame } from '../kamp/kontroller.js';
-import { renderReport } from '../kamp/rapport.js';
+import { renderCtrls, renderEnd, toggleMenu, wargame } from '../kamp/kontroller.js';
+import { FIX, renderReport, setDDSEL } from '../kamp/rapport.js';
+import { mkNow, mkTxt } from '../verksted/versjoner.js';
 import { shareDaily } from '../kampanje/dagens.js';
 import { AUG } from '../kampanje/fremstot.js';
 import { goOp, opKey, partLvl, renderOp } from '../kampanje/kampanje.js';
@@ -84,6 +86,30 @@ import {
   uniqueName,
 } from '../verksted/verksted.js';
 
+/** «Prøv en fiks» fra etterrapporten: bytter delen og åpner verkstedet. */
+function tryFix(f) {
+  if (!f) return;
+  if (f.plan) {
+    S.plan = f.plan;
+    save();
+    setTab('kamp');
+    renderAll();
+    toast('Ny plan valgt', 'Planen gjelder fra neste kamp. Du kan bytte den igjen før start.');
+    return;
+  }
+  if (!S.designs[f.i]) return;
+  S.sel = f.i;
+  setTRAYCAT(f.c);
+  setTab('verksted');
+  const d = S.designs[f.i],
+    ok = f.c === 'add' ? addOn(f.k) : equip(f.c, f.k);
+  if (ok)
+    toast(
+      d.name + ' er endret',
+      `Neste kamp blir ${mkTxt(mkNow(d))}. Kjør testbanen for å se den mot ${mkTxt(mkNow(d) - 1)}.`,
+    );
+  renderWork();
+}
 export function changed() {
   S.wgRes = null;
   setDelAsk(-1);
@@ -153,6 +179,7 @@ document.addEventListener('click', (e) => {
     c.name = uniqueName(d.name);
     c.count = 0;
     delete c.rec;
+    delete c.ver;
     S.designs.splice(S.sel + 1, 0, c);
     S.cmp = S.sel;
     S.sel = S.sel + 1;
@@ -215,7 +242,7 @@ document.addEventListener('click', (e) => {
   } else if (a === 'def') {
     snap();
     const k = t.dataset.k;
-    S.defs[k] = Math.max(0, Math.min(2, (S.defs[k] || 0) + +t.dataset.v));
+    S.defs[k] = Math.max(0, Math.min(ALLDEF[k].max || 2, (S.defs[k] || 0) + +t.dataset.v));
     changed();
   } else if (a === 'topp') {
     S.test.opp = t.dataset.v;
@@ -254,6 +281,7 @@ document.addEventListener('click', (e) => {
     setSpeed(+t.dataset.v);
     renderCtrls();
   } else if (a === 'skip') skip();
+  else if (a === 'fmenu') toggleMenu();
   else if (a === 'wg') {
     tut('test');
     wargame();
@@ -280,7 +308,11 @@ document.addEventListener('click', (e) => {
     S.wgRes = null;
     renderAll();
     setTab('kamp');
-  } else if (a === 'replay') {
+  } else if (a === 'ddsel') {
+    setDDSEL(i);
+    renderReport();
+  } else if (a === 'fix') tryFix(FIX[i]);
+  else if (a === 'replay') {
     if (replay && mode !== 'run' && mode !== 'ending')
       launchBattle(clone(replay.F), clone(replay.E), replay.seed, clone(replay.info), {
         ...clone(replay.opt),

@@ -3,6 +3,7 @@
  * ordrer og reserve, HUD, effekter og hva som skjer når kampen er over.
  */
 
+import { record } from '../verksted/versjoner.js';
 import { check, fleet, limits, renderFabSide, renderOrders } from '../fabrikk/fabrikk.js';
 import { ALLDEF } from '../fabrikk/forsvar.js';
 import { award, checkAch } from '../forskning/utmerkelser.js';
@@ -349,7 +350,7 @@ function coachTick() {
   if (mode === 'run' && B && !RI.replay && !RI.practice && !pickMode) {
     if (!S.tut.cmd && cmdLeft > 0 && B.t > 4 && B.t < 18)
       t = TOUCH
-        ? 'Tips: trykk «Prioriter mål» og så på en fiende. Dronene dine samler ilden der.'
+        ? 'Tips: trykk på mål-knappen og så på en fiende. Dronene dine samler ilden der.'
         : 'Tips: trykk F og klikk på en fiende. Dronene dine samler ilden der.';
     else if (!S.tut.res && B.rq[0].length && B.t > 10 && B.t < 26)
       t = TOUCH
@@ -513,6 +514,8 @@ function done() {
         d.rec.b++;
         d.rec.k += st.kills;
         d.rec.l += st.lost;
+        // Versjonen (Mk) designet kjempet som, til verkstedet og etterrapporten.
+        fd.mk = record(d, st, win).mk;
       }
     });
     if (RI.mode === 'camp' && isCamp(S.op)) {
