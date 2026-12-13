@@ -5,7 +5,7 @@
 import { ALLDEF } from '../fabrikk/forsvar.js';
 import { defSVG, droneSVG } from '../grafikk/tegninger.js';
 import { $, esc, fmt, mmss } from '../grensesnitt/hjelpere.js';
-import { B, RI, starsFor } from './kamp.js';
+import { B, hiliteFra, replay, RI, starsFor } from './kamp.js';
 import { actsHtml } from './kontroller.js';
 import { WX } from './vaer.js';
 import { op, partLvl, PLANNAVN } from '../kampanje/kampanje.js';
@@ -345,7 +345,7 @@ export function renderReport() {
   <div class="chartbox"><h3>${esc(finding())}</h3><p class="muted" style="margin:2px 0 0">Verdien av styrken hver side hadde igjen, i luften, i kø og på bakken. Stiplede linjer er ordrer og reserver: blå er dine, røde er fiendens.</p><div class="chart" id="chart"></div></div>
   <div class="scroll"><table><thead><tr><th>Enhet</th><th>Bygd</th><th>Tapt</th><th>Brukt</th><th>Hjem</th><th>Jammet s</th><th>Drap</th><th>Skade</th><th>Kr per drap</th></tr></thead><tbody>${rows(me, B.fleets[0], 'me', 'var(--blue)')}${rows(foe, B.fleets[1], 'foe', 'var(--red)')}</tbody></table></div>
   <p class="muted" style="margin:8px 0 0">Brukt betyr at kamikazedronen detonerte. Hjem betyr avskjærere og bombefly som returnerte tomme. Kr per drap regner tapt og brukt materiell.</p>
-  <div class="acts">${actsHtml(r)}<button class="ghost" data-act="replay">Se kampen igjen</button><button class="ghost" data-act="tab" data-v="verksted">Til designverkstedet</button></div>`;
+  <div class="acts">${actsHtml(r)}${replay && hiliteFra(replay.moms) >= 0 ? '<button class="ghost" data-act="hilite">Se høydepunktet</button>' : ''}<button class="ghost" data-act="replay">Se kampen igjen</button><button class="ghost" data-act="tab" data-v="verksted">Til designverkstedet</button></div>`;
   $('reportCard').innerHTML = h;
   chartObs.disconnect();
   chartObs.observe($('chart'));

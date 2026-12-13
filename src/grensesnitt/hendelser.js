@@ -30,6 +30,7 @@ import {
   paused,
   pickMode,
   PICKTXT,
+  hiliteFra,
   replay,
   RI,
   sendPulse,
@@ -369,12 +370,19 @@ document.addEventListener('click', (e) => {
     setDDSEL(i);
     renderReport();
   } else if (a === 'fix') tryFix(FIX[i]);
-  else if (a === 'replay') {
+  else if (a === 'replay' || a === 'hilite') {
+    const fra = a === 'hilite' && replay ? hiliteFra(replay.moms) : 0;
     if (replay && mode !== 'run' && mode !== 'ending')
-      launchBattle(clone(replay.F), clone(replay.E), replay.seed, clone(replay.info), {
-        ...clone(replay.opt),
-        cmds: clone(replay.cmds || []),
-      });
+      launchBattle(
+        clone(replay.F),
+        clone(replay.E),
+        replay.seed,
+        { ...clone(replay.info), fra: Math.max(0, fra) },
+        {
+          ...clone(replay.opt),
+          cmds: clone(replay.cmds || []),
+        },
+      );
   } else if (a === 'op') goOp(i);
   else if (a === 'ffoe') {
     S.free.foe = i;

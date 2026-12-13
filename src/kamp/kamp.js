@@ -7,7 +7,7 @@ import { record } from '../verksted/versjoner.js';
 import { check, fleet, limits, renderFabSide, renderOrders } from '../fabrikk/fabrikk.js';
 import { ALLDEF } from '../fabrikk/forsvar.js';
 import { award, checkAch } from '../forskning/utmerkelser.js';
-import { newDecals, tseed } from '../grafikk/kart.js';
+import { newDecals, toScr, tseed } from '../grafikk/kart.js';
 import { frameQ, resetQ } from '../grafikk/kvalitet.js';
 import { onFx, P, setP, setShake, shake, stepParts } from '../grafikk/partikler.js';
 import { draw } from '../grafikk/slagmark.js';
@@ -101,6 +101,7 @@ function simStep(q) {
       popT = B.t + 1.5;
     }
   }
+  momCheck();
   KT = KT.filter((t) => t > B.t - 1.5);
   if (KT.length >= 4 && B.t > multiCd) {
     pop('Multidrap ×' + KT.length, 'big');
@@ -136,6 +137,7 @@ export function launchBattle(F, E, seed, info, opt) {
   }
   B = battle(F, E, seed, opt);
   resetQ();
+  momReset();
   RI.hadRes = B.rq[0].length > 0;
   RI.resManual = false;
   B.tseed = RI.tseed;
@@ -150,7 +152,6 @@ export function launchBattle(F, E, seed, info, opt) {
   KT = [];
   multiCd = 0;
   slow = 0;
-  lastBase = 1;
   popT = 0;
   $('pop').className = 'pop';
   $('coach').hidden = true;
@@ -161,10 +162,18 @@ export function launchBattle(F, E, seed, info, opt) {
       born: performance.now(),
     });
   renderFeed();
+  // Høydepunkt: spol stille fram til like før det store øyeblikket.
+  if (RI.fra > 0) {
+    while (B.t < RI.fra && !B.over) simStep(true);
+    momReset();
+  }
+  lastBase = B.base[0].hp / B.base[0].maxhp;
   cmdLeft = RI.replay ? 0 : RI.cmax;
   cmdNext = 0;
   setPick(false);
+  const moms = RI.replay && replay ? replay.moms : null;
   replay = {
+    moms,
     F: clone(F),
     E: clone(E),
     seed,
@@ -177,6 +186,7 @@ export function launchBattle(F, E, seed, info, opt) {
       ...RI,
       kinds: null,
       replay: true,
+      fra: 0,
       label: RI.practice ? RI.label : 'Reprise av forrige kamp',
     },
   };
@@ -206,7 +216,9 @@ function titleCard() {
     sub = RI.practice
       ? 'Øvelse'
       : RI.replay
-        ? 'Reprise'
+        ? RI.fra > 0
+          ? 'Høydepunkt'
+          : 'Reprise'
         : RI.mode === 'endless'
           ? 'Fremstøt'
           : RI.mode === 'daily'
@@ -281,6 +293,7 @@ export function sendRes() {
 }
 export function setPick(on) {
   pickMode = on;
+  if (on) unzoom();
   $('pickhint').hidden = !on;
   $('field').classList.toggle('picking', on);
   cmdKey = '';
@@ -325,6 +338,70 @@ let KT = [];
 let multiCd = 0;
 let slow = 0;
 let lastBase = 1;
+/* Kampøyeblikk: kameraet zoomer kort inn på store treff på basene og på den
+   siste fiendtlige dronen, med sakte film og vibrasjon. Øyeblikkene lagres i
+   RI.moms, så «Se høydepunktet» kan spille kampen fra like før det største. */
+let momCd = 0,
+  zoomTO = 0,
+  baseHp = [1, 1],
+  foeLive = [];
+function momReset() {
+  momCd = 0;
+  baseHp = B.base.map((b) => b.hp / b.maxhp);
+  foeLive = B.u.filter((u) => u.alive && u.kind === 'drone' && u.side === 1);
+  unzoom();
+}
+function momCheck() {
+  for (let s = 0; s < 2; s++) {
+    const b = B.base[s],
+      f = Math.max(0, b.hp) / b.maxhp,
+      fall = baseHp[s] - f;
+    baseHp[s] = f;
+    if (fall >= 0.08 && b.hp > 0)
+      moment(b.x, b.y, s ? 'Fullt treff på basen' : 'Basen din er truffet', (s ? 2 : 1) + fall * 4);
+  }
+  const live = foeLive.filter((u) => u.alive);
+  if (foeLive.length && !live.length && !B.q[1].length && !B.rq[1].length && !B.over) {
+    const u = foeLive[0];
+    moment(u.x, u.y, 'Siste fiendtlige drone nede', 3);
+  }
+  // Nye droner fra fiendens fabrikk kommer med i lista.
+  foeLive = B.u.filter((u) => u.alive && u.kind === 'drone' && u.side === 1);
+}
+function moment(x, y, txt, v) {
+  if (!RI.moms) RI.moms = [];
+  RI.moms.push({ t: Math.round(B.t * 10) / 10, txt, v: Math.round(v * 10) / 10 });
+  if (B.t < momCd) return;
+  momCd = B.t + 10;
+  if (B.t > popT) {
+    pop(txt, 'big');
+    popT = B.t + 1.5;
+  }
+  buzz([30, 40, 70], S.sound);
+  zoom(x, y, 1300);
+}
+function zoom(x, y, hold) {
+  if (RM || pickMode || speed > 2 || paused) return;
+  const cv = $('cv'),
+    [px, py] = toScr(x, y);
+  cv.style.transformOrigin = `${px.toFixed(0)}px ${py.toFixed(0)}px`;
+  cv.classList.add('zoom');
+  slow = Math.max(slow, 1.1);
+  clearTimeout(zoomTO);
+  zoomTO = setTimeout(unzoom, hold);
+}
+function unzoom() {
+  clearTimeout(zoomTO);
+  const cv = $('cv');
+  if (cv) cv.classList.remove('zoom');
+}
+/** Tidspunktet «Se høydepunktet» starter fra: like før det største øyeblikket. */
+export function hiliteFra(moms) {
+  if (!moms || !moms.length) return -1;
+  let best = moms[0];
+  for (const m of moms) if (m.v >= best.v) best = m;
+  return best.t > 8 ? Math.max(0, Math.floor(best.t - 6)) : -1;
+}
 let hurtTO = 0;
 let popT = 0;
 export const PICKTXT = TOUCH
@@ -417,6 +494,13 @@ function loop(ts) {
   if (mode === 'run' && B.over) {
     mode = 'ending';
     endT = 0;
+    if (B.res.how === 'base' && B.res.winner >= 0) {
+      const bb = B.base[1 - B.res.winner];
+      if (!RI.moms) RI.moms = [];
+      RI.moms.push({ t: Math.round(B.t * 10) / 10, txt: 'Basen faller', v: 5 });
+      zoom(bb.x, bb.y, 2300);
+      buzz([40, 50, 90], S.sound);
+    }
     renderCtrls();
   }
   if (mode === 'ending' && endT > (B.res.how === 'base' ? 2.2 : 1)) {
@@ -518,7 +602,9 @@ function done() {
   const r = B.res,
     live = !RI.replay && !RI.practice,
     win = r.winner === 0;
+  unzoom();
   if (replay) replay.cmds = clone(B.cl.filter((c) => c.side === 0));
+  if (replay && !RI.replay && !RI.practice) replay.moms = RI.moms || [];
   if (live) {
     B.fleets[0].designs.forEach((fd, i) => {
       const d = S.designs[fd.src];
@@ -650,6 +736,7 @@ export function skip() {
 }
 export function toRest() {
   setPick(false);
+  unzoom();
   B = null;
   mode = 'rest';
   slow = 0;

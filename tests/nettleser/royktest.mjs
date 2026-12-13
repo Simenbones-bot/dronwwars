@@ -59,7 +59,7 @@ async function spill(navn, oppsett) {
     ['link', 'radio'],
     ['weapon', 'kami'],
   ]) {
-    await synlig(`[data-act="tcat"][data-c="${c}"]`).click();
+    await synlig(`.trtabs [data-act="tcat"][data-c="${c}"]`).click();
     await synlig(`.part[data-c="${c}"][data-k="${k}"]`).click();
   }
   const ferdig = await p.evaluate(() => {
@@ -71,9 +71,13 @@ async function spill(navn, oppsett) {
     ['eco', 'cam', 'radio', 'kami'],
   );
   steg('dronen er bygget');
+  // Ferdig drone svever i verkstedet og har flygekort.
+  assert.ok(await synlig('.flykart').isVisible(), 'flygekortet mangler i verkstedet');
+  assert.ok(await synlig('.stage .svtxt').isVisible(), 'svevetekst mangler i verkstedet');
+  steg('flygekort i verkstedet');
 
   // Låste deler skal ikke kunne monteres av en ny spiller.
-  await synlig('[data-act="tcat"][data-c="sensor"]').click();
+  await synlig('.trtabs [data-act="tcat"][data-c="sensor"]').click();
   await synlig('.part[data-c="sensor"][data-k="th"]').click({ force: true });
   const sensor = await p.evaluate(
     () => JSON.parse(localStorage.getItem('dronefabrikken.v1')).designs[0].m.sensor,
@@ -144,7 +148,7 @@ async function spill(navn, oppsett) {
   // Endres delene etter en kamp, blir neste kamp Mk II.
   await synlig('#tabs [data-v="verksted"]').click();
   assert.ok(await synlig('.vers').isVisible(), 'versjonene vises ikke i verkstedet');
-  await synlig('[data-act="tcat"][data-c="motor"]').click();
+  await synlig('.trtabs [data-act="tcat"][data-c="motor"]').click();
   await synlig('.part[data-c="motor"][data-k="std"]').click();
   assert.match(await synlig('.dcard[aria-pressed="true"] .mk').innerText(), /Mk II/);
   steg('ny versjon etter endring');
