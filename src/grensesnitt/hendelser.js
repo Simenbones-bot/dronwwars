@@ -174,10 +174,11 @@ document.addEventListener('click', (e) => {
   const a = t.dataset.act,
     i = +t.dataset.i;
   if (a === 'tab') {
-    const same = S.tab === t.dataset.v;
-    setTab(t.dataset.v);
+    const same = S.tab === t.dataset.v,
+      fane = t.classList.contains('tabbtn');
+    setTab(t.dataset.v, true, fane);
     if (t.dataset.v === 'kamp' && mode === 'done') renderEnd();
-    if (MQ.matches && !same) window.scrollTo(0, 0);
+    if (MQ.matches && !same && !fane) window.scrollTo(0, 0);
   } else if (a === 'sel') {
     S.sel = i;
     setDelAsk(-1);

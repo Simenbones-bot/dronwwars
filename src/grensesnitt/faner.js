@@ -16,7 +16,7 @@ import { renderAch } from '../forskning/utmerkelser.js';
 import { TI } from '../grafikk/ikoner.js';
 import { resize } from '../grafikk/kart.js';
 import { draw } from '../grafikk/slagmark.js';
-import { $, fmt } from './hjelpere.js';
+import { $, fmt, RM } from './hjelpere.js';
 import { B, hud, mode, paused, setPaused } from '../kamp/kamp.js';
 import { renderCtrls, renderEnd } from '../kamp/kontroller.js';
 import { drawChart } from '../kamp/rapport.js';
@@ -37,8 +37,14 @@ export let newRep = false;
 export function setNewRep(v) {
   return (newRep = v);
 }
-export function setTab(t, push) {
+/* Hvor langt ned hver fane var rullet, så fanene husker plassen sin som i en app. */
+const rull = {};
+/* fane er sann når spilleren trykket på en av bunnfanene. Da huskes rulleplassen,
+   og et nytt trykk på fanen man står på ruller til toppen. */
+export function setTab(t, push, fane) {
   if (!TABS.some((x) => x[0] === t)) t = 'kamp';
+  const fra = S.tab;
+  if (fra !== t) rull[fra] = window.scrollY;
   if (S.tab === 'kamp' && t !== 'kamp' && mode === 'run' && !paused) {
     setPaused(true);
     renderCtrls();
@@ -72,9 +78,16 @@ export function setTab(t, push) {
     });
   }
   if (t === 'rapport' && B && B.res) requestAnimationFrame(drawChart);
+  if (fra !== t) {
+    const v = $('v-' + t);
+    v.classList.remove('inn');
+    void v.offsetWidth;
+    v.classList.add('inn');
+    v.addEventListener('animationend', () => v.classList.remove('inn'), { once: true });
+  }
   window.scrollTo({
-    top: 0,
-    behavior: 'instant',
+    top: fane && fra !== t ? rull[t] || 0 : 0,
+    behavior: fane && fra === t && !RM ? 'smooth' : 'instant',
   });
 }
 export function syncBody() {

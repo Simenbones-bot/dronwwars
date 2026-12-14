@@ -3,6 +3,7 @@
   "short_name": "Dronefabrikken",
   "description": "Strategispill der du designer droner, bestiller dem i en fabrikk og ser dem kjempe på et topografisk kart.",
   "lang": "nb",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

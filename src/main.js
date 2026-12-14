@@ -6,6 +6,7 @@
 import './styles/base.css';
 import './styles/fonter.css';
 import './styles/spill.css';
+import './styles/app.css';
 // Moduler som registrerer hendelseslyttere når de lastes.
 import './verksted/dra.js';
 import './grensesnitt/hendelser.js';
@@ -14,6 +15,7 @@ import { colors } from './grafikk/farger.js';
 import { resize, setTerr, terr, terrain } from './grafikk/kart.js';
 import { applyQuality } from './grafikk/kvalitet.js';
 import { draw } from './grafikk/slagmark.js';
+import { startet } from './grensesnitt/app.js';
 import { renderAll, renderNav, TABS } from './grensesnitt/faner.js';
 import { $ } from './grensesnitt/hjelpere.js';
 import { hud, PICKTXT } from './kamp/kamp.js';
@@ -104,6 +106,7 @@ function start() {
   renderAll();
   renderReport();
   hud();
+  startet();
 }
 
 start();
