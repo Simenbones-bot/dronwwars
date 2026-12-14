@@ -3713,3 +3713,262 @@ body.dragging * {
     transform: none;
   }
 }
+
+/* Fabrikken: ressursene øverst som tre målere, korte rader med ikoner for pris,
+   tid og brikker, og detaljer bare når spilleren trykker på navnet. */
+.fab .fb-res {
+  grid-column: 1/-1;
+  padding: 12px 16px;
+}
+.fb-maler {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.fb-mal {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: center;
+}
+.fb-mal > svg {
+  width: 22px;
+  height: 22px;
+  color: var(--mute);
+  grid-row: span 2;
+}
+.fb-mal b {
+  font:
+    700 20px 'Barlow Condensed',
+    'Arial Narrow',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+.fb-mal b small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.fb-mal .tr {
+  display: block;
+  height: 6px;
+  margin-top: 3px;
+  background: var(--panel2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.fb-mal .tr i {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+}
+.fb-mnavn {
+  grid-column: 1/-1;
+  font-size: 12px;
+  color: var(--mute);
+  margin-top: 2px;
+}
+.fb-mal.over b,
+.fb-mal.over > svg {
+  color: var(--red);
+}
+.fb-mal.over .tr i {
+  background: var(--red);
+}
+.fb-tips {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--mute);
+}
+.fb-tips.over {
+  color: var(--red);
+}
+.fb-topp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.fb-topp h2 {
+  margin: 0;
+}
+.fb-verk {
+  display: flex;
+  gap: 6px;
+}
+.fb-ikon {
+  font-size: 20px;
+  min-width: 44px;
+  padding: 0 10px;
+}
+.fb-rad {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fb-rad > svg {
+  width: 40px;
+  height: 40px;
+}
+.fb-rad:not(.valgt) > svg {
+  opacity: 0.55;
+}
+.fb-rad.valgt .step output {
+  color: var(--blue);
+}
+.fb-midt {
+  min-width: 0;
+}
+.fb-nm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+  min-height: 0 !important;
+}
+.fb-nm b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fb-pil {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--mute);
+  border-bottom: 2px solid var(--mute);
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform 0.15s;
+}
+.fb-nm[aria-expanded='true'] .fb-pil {
+  transform: rotate(-135deg) translate(-2px, -2px);
+}
+.fb-r {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--ink);
+  color: var(--panel);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.fb-kost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 13px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.fb-kost span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.fb-kost svg {
+  width: 14px;
+  height: 14px;
+}
+.fb-kost .fb-ch {
+  color: var(--warm);
+}
+.fb-mer {
+  grid-column: 2/-1;
+  font-size: 14px;
+}
+.fb-mer p {
+  margin: 4px 0;
+  color: var(--mute);
+}
+.fb-valg {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+}
+.fb-hjelp {
+  font-size: 13px;
+}
+.fb-tom {
+  text-align: center;
+  padding: 18px 0 8px;
+  color: var(--mute);
+}
+.fb-tom svg {
+  width: 40px;
+  height: 40px;
+}
+.fb-uferdig {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: var(--mute);
+  text-align: left;
+  cursor: pointer;
+}
+.fb-uferdig svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.fb-uferdig span {
+  flex: 1;
+}
+.fb-uferdig b {
+  color: var(--blue);
+  font-weight: 600;
+}
+#fabside h2 {
+  margin-bottom: 4px;
+}
+@media (max-width: 700px) {
+  /* Ressursene følger med når man ruller, så man ser hva som er igjen. */
+  .fab .fb-res {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    padding: 10px 12px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+  }
+  .fb-maler {
+    gap: 10px;
+  }
+  .fb-mal {
+    grid-template-columns: 18px minmax(0, 1fr);
+    column-gap: 4px;
+  }
+  .fb-mal > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .fb-mal b {
+    font-size: 18px;
+  }
+  .fb-mal b small {
+    font-size: 12px;
+  }
+}
