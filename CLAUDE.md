@@ -46,6 +46,7 @@ Krav: Node 22.12 eller nyere (samme som Netlify bruker, se `netlify.toml`).
 ```
 index.html              Markup for hele spillet (fanene ligger i samme side)
 public/favicon.svg
+public/sw.js            Service worker: spillet kan startes uten nett etter første besøk
 public/manifest.webmanifest  Appmanifest (navn, farger, ikoner) for PWA og app
 public/icons/           Appikoner: ikon.svg er kilden, PNG-ene er laget fra den
 netlify.toml            Byggoppsett for Netlify (test + build, publiser dist/)
@@ -55,6 +56,8 @@ src/
     base.css            Grunnleggende nullstilling (marg, [hidden], safe area)
     fonter.css          @font-face for Barlow og Barlow Condensed (lokale filer)
     spill.css           Alt utseendet til spillet. Rekkefølgen på reglene betyr noe
+    app.css             Appfølelse: ingen markering/sprett/zoom, trykkrespons, fanepille,
+                        faneoverganger og oppstartsskjerm. Lastes etter spill.css
   fonts/                woff2-filer og lisensen (SIL Open Font License, OFL.txt)
   kamp/
     simulering.js       Kampmotoren (ren logikk, deterministisk med seed)
@@ -93,7 +96,9 @@ src/
     tegninger.js        SVG-tegninger av droner og deler
     ikoner.js           Ikoner
   grensesnitt/
-    faner.js            Faner, ressurslinje og «tegn alt på nytt»
+    faner.js            Faner, ressurslinje og «tegn alt på nytt». Husker rulleplass per fane
+    app.js              Oppstartsskjerm, ingen meny ved langt trykk, vibrasjon på fanene,
+                        registrerer service worker (bare publisert bygg over https)
     hendelser.js        Alle klikk og taster (én felles lytter, data-act på knapper)
     hjelpere.js         Små hjelpefunksjoner ($, esc, fmt …)
     lyd.js              Lydeffekter med Web Audio

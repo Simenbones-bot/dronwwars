@@ -2,7 +2,12 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dronefabrikken">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
 <title>Dronefabrikken</title>
 <meta name="description" content="Et strategispill der du bygger droner ved å dra deler og tilleggsdeler på dem i et verksted, bestiller dem i en fabrikk innenfor budsjett, tid og brikker, og ser dem kjempe på et topografisk kart. Laget for mobil med faner nederst og stående slagmark. Kampanje, dagens oppdrag, fremstøt, testbane, forskning og etterrapport.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -12,6 +17,8 @@
 <meta name="theme-color" content="#121612" media="(prefers-color-scheme: dark)">
 </head>
 <body>
+<!-- Oppstartsskjerm: vises til spillet er tegnet første gang (se grensesnitt/app.js). -->
+<div class="oppstart" id="oppstart" aria-hidden="true"><img src="/icons/ikon.svg" alt="" width="96" height="96"><b>Dronefabrikken</b><i></i></div>
 <header class="top band"><div class="wrap">
  <div class="brand"><h1>Dronefabrikken</h1><p class="sub"><span class="subtxt">Design, produser, kjemp og tilpass deg fienden. </span></p></div>
  <nav class="pips" id="pips" aria-label="Kampanje"></nav>
