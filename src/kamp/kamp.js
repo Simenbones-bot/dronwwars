@@ -361,7 +361,7 @@ function momCheck() {
       moment(b.x, b.y, s ? 'Fullt treff på basen' : 'Basen din er truffet', (s ? 2 : 1) + fall * 4);
   }
   const live = foeLive.filter((u) => u.alive);
-  if (foeLive.length && !live.length && !B.q[1].length && !B.rq[1].length && !B.over) {
+  if (foeLive.length && !live.length && !B.q[1].length && !B.rq[1].length) {
     const u = foeLive[0];
     moment(u.x, u.y, 'Siste fiendtlige drone nede', 3);
   }
@@ -500,10 +500,14 @@ function loop(ts) {
       RI.moms.push({ t: Math.round(B.t * 10) / 10, txt: 'Basen faller', v: 5 });
       zoom(bb.x, bb.y, 2300);
       buzz([40, 50, 90], S.sound);
+    } else if (B.res.how === 'tom') {
+      // Seier eller tap fordi én side gikk tom for droner.
+      pop(B.res.winner === 0 ? 'Fienden er tom for droner' : 'Du er tom for droner', 'big');
+      popT = B.t + 1.5;
     }
     renderCtrls();
   }
-  if (mode === 'ending' && endT > (B.res.how === 'base' ? 2.2 : 1)) {
+  if (mode === 'ending' && endT > (B.res.how === 'base' || B.res.how === 'tom' ? 2.2 : 1)) {
     done();
     return;
   }
