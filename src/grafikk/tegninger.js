@@ -535,14 +535,20 @@ export function defSVG(k) {
 function subDim(m) {
   return m.frame === 'ubt' ? { hw: 13, hl: 42 } : { hw: 10, hl: 36 };
 }
-/* Plassene til tilleggsdeler på et ubåtskrog: parvis langs sidene. */
+/* Hvor tykt panseret rundt ubåtskroget er. */
+function subPad(m) {
+  return m.armor === 'heavy' ? 4.5 : m.armor === 'light' ? 2.5 : 0;
+}
+/* Plassene til tilleggsdeler på et ubåtskrog: parvis langs sidene, utenpå
+   panseret. Med torpedoer sitter rørene midtskips, og lommene flyttes akter
+   for rørene i stedet for å ligge oppå dem. */
 function SUBSPOT(m) {
-  const { hw } = subDim(m);
-  return [
-    [-hw - 6, -8],
-    [hw + 6, -8],
-    [-hw - 6, 14],
-  ];
+  const { hw, hl } = subDim(m),
+    p = subPad(m),
+    // Lommen ligger inntil skroget (eller panseret) der det er på sitt bredeste.
+    side = (y) => (hw + p) * Math.sqrt(Math.max(0, 1 - (y / (hl + p)) ** 2)) + 3.5,
+    ys = m.weapon === 'torp' ? [hl * 0.25 + 7, hl * 0.25 + 7, hl * 0.25 + 20] : [-8, -8, 14];
+  return ys.map((y, i) => [(i === 1 ? 1 : -1) * side(i === 2 ? y - 6 : y), y]);
 }
 function subIcon(c, k, I, Bl, Wm) {
   if (c === 'frame' && (k === 'ubl' || k === 'ubt')) {
@@ -584,10 +590,10 @@ function subSVG(m, col, anim, edit) {
   let g = '';
   // Vannflate og skygge
   g += `<ellipse cx="4" cy="6" rx="${f1(hw * 1.2)}" ry="${f1(hl * 1.05)}" fill="var(--shadow)"/>`;
-  // Torpedorør langs sidene
+  // Torpedorør langs sidene, festet utenpå panseret så de alltid synes
   if (m.weapon === 'torp')
     [-1, 1].forEach((sd) => {
-      const x = sd * (hw + 3.5);
+      const x = sd * (hw + subPad(m) + 3.5);
       g += `<rect x="${f1(x - 2.6)}" y="${f1(-hl * 0.7)}" width="5.2" height="${f1(hl * 0.95)}" rx="2.6" fill="var(--metal)" stroke="${I}" stroke-width="1"/><path d="M${f1(x - 2.6)} ${f1(-hl * 0.55)} C ${f1(x - 2.6)} ${f1(-hl * 0.78)}, ${f1(x + 2.6)} ${f1(-hl * 0.78)}, ${f1(x + 2.6)} ${f1(-hl * 0.55)}z" fill="var(--warm)" stroke="${I}" stroke-width=".9"/>`;
     });
   // Panser rundt skroget
