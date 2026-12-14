@@ -11,6 +11,7 @@ import {
   renderFabSide,
   renderForce,
   renderOrders,
+  toggleInfo,
 } from '../fabrikk/fabrikk.js';
 import { discover, points, renderSyn, UPG } from '../forskning/forskning.js';
 import { award } from '../forskning/utmerkelser.js';
@@ -419,6 +420,10 @@ document.addEventListener('click', (e) => {
     S.wgRes = null;
     save();
     renderCtrls();
+  } else if (a === 'fbinfo') {
+    toggleInfo(t.dataset.k);
+    renderOrders();
+    renderFabSide();
   } else if (a === 'rsv') {
     snap();
     const d = S.designs[i];

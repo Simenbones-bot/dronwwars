@@ -86,7 +86,9 @@ async function spill(navn, oppsett) {
   steg('låst del ble stoppet');
 
   // Bestill i fabrikken.
+  // «Fyll opp» ligger bak et trykk på navnet til dronen.
   await synlig('#tabs [data-v="fabrikk"]').click();
+  await synlig('#orders [data-act="fbinfo"][data-k="d0"]').click();
   await synlig('[data-act="max"][data-i="0"]').click();
   steg('bestilt i fabrikken');
 

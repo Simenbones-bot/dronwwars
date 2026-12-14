@@ -295,14 +295,21 @@ export function renderReport() {
       ? r.winner === 0
         ? 'Fiendens base er ødelagt.'
         : 'Basen din er ødelagt.'
-      : r.how === 'skade'
-        ? 'Avgjort på skade mot basene.'
-        : r.how === 'tap'
-          ? 'Ingen base falt. Avgjort på verdien hver side tapte.' +
-            (r.winner === 0 && r.base[1] >= 1
-              ? ' Fiendens base ble ikke skadet, så seieren gir høyst én stjerne.'
-              : '')
-          : 'Ingen side fikk et klart overtak.';
+      : r.how === 'tom'
+        ? (r.winner === 0
+            ? 'Fienden gikk tom for droner mens basen din sto.'
+            : 'Du gikk tom for droner mens fiendens base sto.') +
+          (r.winner === 0 && r.base[1] >= 1
+            ? ' Fiendens base ble ikke skadet, så seieren gir høyst én stjerne.'
+            : '')
+        : r.how === 'skade'
+          ? 'Avgjort på skade mot basene.'
+          : r.how === 'tap'
+            ? 'Ingen base falt. Avgjort på verdien hver side tapte.' +
+              (r.winner === 0 && r.base[1] >= 1
+                ? ' Fiendens base ble ikke skadet, så seieren gir høyst én stjerne.'
+                : '')
+            : 'Ingen side fikk et klart overtak.';
   const ml = r.lostValue[0],
     fl = r.lostValue[1],
     stars = starsFor(r);

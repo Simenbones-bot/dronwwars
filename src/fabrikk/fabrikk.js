@@ -4,6 +4,7 @@
  */
 
 import { ALLDEF, DEF, SEADEF, totals } from './forsvar.js';
+import { ICO, TI } from '../grafikk/ikoner.js';
 import { defSVG, droneSVG } from '../grafikk/tegninger.js';
 import { $, esc, fmt, TOUCH } from '../grensesnitt/hjelpere.js';
 import { mode } from '../kamp/kamp.js';
@@ -76,7 +77,7 @@ export function noHarm(F) {
   if (!F.designs.length) return '';
   return F.designs.some((d) => ['kami', 'mg', 'bomb', 'torp'].includes(d.m.weapon))
     ? ''
-    : 'Ingen av dronene i ordre kan skade fiendens base. Jammere, speidere og avskjærere trenger følge av kamikaze, maskinkanon eller bombefly. Uten dem kan du høyst få én stjerne.';
+    : 'Ingen av dronene kan skade fiendens base. Ta med kamikaze, maskinkanon eller bombefly, ellers får du høyst én stjerne.';
 }
 /** Tekst om et design i ordre bruker deler som ikke er låst opp, ellers ''. */
 function lockCheck(F) {
@@ -143,32 +144,78 @@ export function renderForce() {
   $('forcecard').innerHTML = h;
 }
 
+/* Hvilken rad i fabrikken som viser detaljer: 'd3' for design 3, 'f:point' for
+   et forsvar, eller null. Bare én rad er åpen om gangen. */
+let aapen = null;
+/** Åpner eller lukker detaljene for en rad i fabrikken. */
+export function toggleInfo(k) {
+  aapen = aapen === k ? null : k;
+}
+/* Små ikoner for pris, tid og brikker. */
+const KLOKKE = `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path d="M14 8v6l4 3"/></svg>`;
+/* Skiftenøkkelen fra verkstedfanen. */
+const NOKKEL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI.verksted}</svg>`;
+/** Pris, tid og brikker som små merkelapper med ikon. */
+function kost(kr, t, ch) {
+  return `<span class="fb-kost"><span>${ICO.coin}${fmt(kr)} kr</span><span>${KLOKKE}${String(t).replace('.', ',')} t</span>${ch ? `<span class="fb-ch">${ICO.chip}${ch}</span>` : ''}</span>`;
+}
+/** Antallsvelger med − og +. */
+function stepper(act, attr, n, navn) {
+  return `<div class="step"><button data-act="${act}" ${attr} data-v="-1" aria-label="Færre ${navn}">−</button><output>${n}</output><button data-act="${act}" ${attr} data-v="1" aria-label="Flere ${navn}">+</button></div>`;
+}
+/** Navnet på en rad som knapp: et trykk viser eller skjuler detaljene. */
+function navnKnapp(k, navn, ekstra) {
+  return `<button class="fb-nm" data-act="fbinfo" data-k="${k}" aria-expanded="${aapen === k}"><b>${navn}</b>${ekstra || ''}<i class="fb-pil" aria-hidden="true"></i></button>`;
+}
+
 export function renderOrders() {
-  const c = check();
-  let h = `<h2>Produksjon</h2><p class="muted" style="margin:-4px 0 4px">Bestill antall av hvert design. Bare design med antall over null blir med i kampen.</p>`;
-  h += S.designs
-    .map((d, i) => {
-      const st = stats(d.m);
-      if (!complete(d.m))
-        return `<div class="line">${droneSVG(d.m, 'var(--blue)')}<div><div class="nm">${esc(d.name)}</div><small>${role(d.m)}</small></div><div class="qty"><button class="ghost sm" data-act="tab" data-v="verksted">Fullfør i verkstedet</button></div></div>`;
-      return `<div class="line">${droneSVG(d.m, 'var(--blue)')}<div><div class="nm">${esc(d.name)} <span class="muted" style="font-weight:400">${role(d.m)}</span></div><small>${st.cost} kr · ${st.time} t${st.chips ? ' · ' + st.chips + ' brikke' + (st.chips > 1 ? 'r' : '') : ''} per stk${d.count ? ` · sum ${fmt(st.cost * d.count)} kr` : ''}</small></div><div class="qty"><button class="ghost sm rsv" data-act="rsv" data-i="${i}" aria-pressed="${!!d.reserve}" title="Holdes igjen ved basen til du sender den, eller automatisk etter 45 sekunder">Reserve</button><button class="ghost sm" data-act="max" data-i="${i}" title="Fyll med det som er igjen av ressursene">Maks</button><div class="step"><button data-act="qty" data-i="${i}" data-v="-1" aria-label="Færre ${esc(d.name)}">−</button><output>${d.count}</output><button data-act="qty" data-i="${i}" data-v="1" aria-label="Flere ${esc(d.name)}">+</button></div></div></div>`;
+  const ferdige = S.designs.map((d, i) => [d, i]).filter(([d]) => complete(d.m)),
+    uferdige = S.designs.length - ferdige.length;
+  let h = `<div class="fb-topp"><h2>Droner</h2><div class="fb-verk"><button class="ghost sm fb-ikon" data-act="undo" ${HIST.length ? '' : 'disabled'} aria-label="Angre" title="Angre">↶</button><button class="ghost sm" data-act="clear" title="Sett alle antall til null">Nullstill</button></div></div>`;
+  if (!ferdige.length)
+    h += `<div class="fb-tom">${NOKKEL}<p>Du har ingen ferdige droner ennå.</p><button class="go" data-act="tab" data-v="verksted">Bygg en drone</button></div>`;
+  h += ferdige
+    .map(([d, i]) => {
+      const st = stats(d.m),
+        k = 'd' + i,
+        ap = aapen === k;
+      let r = `<div class="fb-rad${d.count ? ' valgt' : ''}${ap ? ' aapen' : ''}">${droneSVG(d.m, 'var(--blue)')}<div class="fb-midt">${navnKnapp(k, esc(d.name), d.reserve ? ' <span class="fb-r">Reserve</span>' : '')}${kost(st.cost, st.time, st.chips)}</div>${stepper('qty', `data-i="${i}"`, d.count, esc(d.name))}`;
+      if (ap)
+        r += `<div class="fb-mer"><p>${role(d.m)}${d.count ? ` · ${d.count} stk koster ${fmt(st.cost * d.count)} kr` : ''}</p><div class="fb-valg"><button class="ghost sm" data-act="max" data-i="${i}">Fyll opp</button><button class="ghost sm rsv" data-act="rsv" data-i="${i}" aria-pressed="${!!d.reserve}">Reserve</button></div><p class="fb-hjelp"><b>Fyll opp</b> bestiller så mange som ressursene rekker. <b>Reserve</b> venter ved basen til du sender den ${TOUCH ? 'med «Send reserven»' : 'med tast R'}, eller etter 45 sekunder.</p></div>`;
+      return r + '</div>';
     })
     .join('');
-  h += `<p class="muted" style="margin:10px 0 0;font-size:13px"><b>Reserve:</b> design merket som reserve venter ved basen til du sender dem i kampen ${TOUCH ? 'med knappen «Send reserven»' : 'med tast R'}, eller automatisk etter 45 sekunder. Da kan du slå til samlet når fienden har brukt kreftene sine.</p>`;
-  h += `<div class="acts" style="margin-top:12px"><button class="ghost sm" data-act="tab" data-v="verksted">Endre design i verkstedet</button><button class="ghost sm" data-act="clear">Nullstill ordre</button><button class="ghost sm" data-act="undo" ${HIST.length ? '' : 'disabled'}>Angre</button></div>`;
+  if (uferdige)
+    h += `<button class="fb-uferdig" data-act="tab" data-v="verksted">${NOKKEL}<span>${uferdige} ${uferdige === 1 ? 'uferdig design' : 'uferdige design'}</span><b>Til verkstedet</b></button>`;
+  else if (ferdige.length)
+    h += `<button class="fb-uferdig" data-act="tab" data-v="verksted">${NOKKEL}<span>Nytt eller endret design</span><b>Til verkstedet</b></button>`;
   $('orders').innerHTML = h;
+}
+/** Ressursene øverst i fabrikken: budsjett, fabrikktid og brikker som tre målere. */
+function renderRes(c, o) {
+  const fx =
+    upOn() && (S.up.funds || S.up.prod || S.up.chips) ? ' Inkluderer forskningen din.' : '';
+  const mt = (ik, navn, v, max, unit, over) =>
+    `<div class="fb-mal${over ? ' over' : ''}" title="${navn}: ${fmt(v)} av ${fmt(max)} ${unit}.${fx}">${ik}<b>${fmt(v)}<small>/${fmt(max)}${unit ? ' ' + unit : ''}</small></b><span class="tr"><i style="width:${Math.min(100, max ? (v / max) * 100 : 0)}%"></i></span><span class="fb-mnavn">${navn}</span></div>`;
+  let h = `<div class="fb-maler">${mt(ICO.coin, 'Budsjett', c.t.credits, o.budget, 'kr', c.over.c)}${mt(KLOKKE, 'Fabrikktid', c.t.hours, o.hours, 't', c.over.h)}${mt(ICO.chip, 'Brikker', c.t.chips, o.chips, '', c.over.ch)}</div>`;
+  const tips = c.over.ch
+    ? 'For få brikker. Radar, autonomi, jammere og noen forsvar bruker dem.'
+    : c.over.h
+      ? 'Fabrikken rekker ikke alt. Enklere design bygges raskere.'
+      : c.over.c
+        ? 'Over budsjett.'
+        : S.ic && S.ic.key === opKey()
+          ? '80 kr er brukt på etterretning.'
+          : '';
+  if (tips)
+    h += `<p class="fb-tips${c.over.c || c.over.h || c.over.ch ? ' over' : ''}">${tips}</p>`;
+  $('fabres').innerHTML = h;
 }
 export function renderFabSide() {
   const c = check(),
     o = limits();
-  const mt = (lbl, v, max, unit, over) =>
-    `<div class="meter ${over ? 'over' : ''}"><div class="row"><span>${lbl}</span><b>${fmt(v)} / ${fmt(max)} ${unit}</b></div><div class="tr"><i style="width:${Math.min(100, (v / max) * 100)}%"></i></div></div>`;
-  let h = `<h2>Ressurser</h2><div class="meters">${mt('Budsjett', c.t.credits, o.budget, 'kr', c.over.c)}${mt('Fabrikktid', c.t.hours, o.hours, 't', c.over.h)}${mt('Avanserte brikker', c.t.chips, o.chips, '', c.over.ch)}</div>`;
-  if (upOn() && (S.up.funds || S.up.prod || S.up.chips))
-    h += `<p class="muted" style="margin:-8px 0 8px;font-size:13px">Grensene inkluderer forskningen din.</p>`;
-  if (S.ic && S.ic.key === opKey())
-    h += `<p class="muted" style="margin:-8px 0 8px;font-size:13px">80 kr er brukt på etterretning.</p>`;
-  h += `<p class="muted">${c.t.drones} droner i ordre. ${c.over.ch ? 'Brikker er flaskehalsen: radar, autonomi, jammere og noen forsvar krever dem.' : c.over.h ? 'Fabrikken rekker ikke å bygge alt. Enklere design går raskere.' : c.over.c ? 'Over budsjett.' : 'Ubrukte ressurser går tapt.'}</p>`;
+  renderRes(c, o);
+  let h = '';
   if (c.lk) h += `<p class="warn">${esc(c.lk)}</p>`;
   const nh = noHarm(fleet());
   if (nh) h += `<p class="warn">${esc(nh)}</p>`;
@@ -176,11 +223,13 @@ export function renderFabSide() {
     const x = dgen();
     h += `<div class="rulebox"><b>Dagens regel: ${esc(x.rn)}</b><span>${c.rv ? esc(c.rv) : esc(x.rd)}</span></div>`;
   }
-  h += `<p class="sect">Bakkeforsvar ved egen base</p>`;
+  h += `<h2>Bakkeforsvar</h2>`;
   h += defKeys()
     .map((k) => {
-      const D = ALLDEF[k];
-      return `<div class="line">${defSVG(k)}<div><div class="nm">${D.n}</div><small>${D.c} kr · ${D.t} t${D.ch ? ' · 1 brikke' : ''}. ${esc(D.d)}</small></div><div class="step"><button data-act="def" data-k="${k}" data-v="-1" aria-label="Færre ${D.n}">−</button><output>${S.defs[k] || 0}</output><button data-act="def" data-k="${k}" data-v="1" aria-label="Flere ${D.n}">+</button></div></div>`;
+      const D = ALLDEF[k],
+        n = S.defs[k] || 0,
+        ap = aapen === 'f:' + k;
+      return `<div class="fb-rad${n ? ' valgt' : ''}${ap ? ' aapen' : ''}">${defSVG(k)}<div class="fb-midt">${navnKnapp('f:' + k, D.n)}${kost(D.c, D.t, D.ch ? 1 : 0)}</div>${stepper('def', `data-k="${k}"`, n, D.n)}${ap ? `<div class="fb-mer"><p>${esc(D.d)} Står ved egen base.</p></div>` : ''}</div>`;
     })
     .join('');
   h += `<div style="margin-top:16px"><button class="go" data-act="start" ${c.ok && mode !== 'run' && mode !== 'ending' ? '' : 'disabled'}>Start kamp</button></div>`;

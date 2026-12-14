@@ -288,6 +288,9 @@ export function battle(blue, red, seed, opt) {
           ).push(di);
       });
   });
+  // Sider som startet med droner. En side uten droner fra start (for eksempel
+  // bare bakkeforsvar) taper ikke på at den er tom.
+  b.had = [0, 1].map((s) => b.q[s].length + b.rq[s].length > 0);
   trace(b);
   return b;
 }
@@ -1393,10 +1396,19 @@ export function step(b, dt) {
         u.kind === 'drone' &&
         (u.wp === 'kami' || u.wp === 'mg' || ((u.wp === 'bomb' || u.wp === 'torp') && u.ammo > 0)),
     );
+  // Droner igjen: i lufta, under vann, i kø på rullebanen eller i reserve.
+  const hasDr = (s) =>
+    b.q[s].length > 0 ||
+    b.rq[s].length > 0 ||
+    b.u.some((u) => u.alive && u.side === s && u.kind === 'drone');
+  const tom = [0, 1].map((s) => b.had[s] && !hasDr(s));
   if (!b.base[0].alive || !b.base[1].alive) finish(b);
+  // Går den ene siden tom for droner mens den andre har droner og base igjen,
+  // har den andre vunnet. Går begge tom samtidig, avgjøres kampen som før.
+  else if (tom[0] !== tom[1]) finish(b, tom[0] ? 1 : 0);
   else if (b.t >= MAXT || (!canHit(0) && !canHit(1))) finish(b);
 }
-function finish(b) {
+function finish(b, tomFor) {
   b.over = true;
   trace(b);
   const f = b.base.map((x) => Math.max(0, x.hp) / x.maxhp);
@@ -1409,7 +1421,10 @@ function finish(b) {
   });
   let w = null,
     how = '';
-  if (f[0] <= 0 && f[1] > 0) {
+  if (tomFor != null) {
+    w = tomFor;
+    how = 'tom';
+  } else if (f[0] <= 0 && f[1] > 0) {
     w = 1;
     how = 'base';
   } else if (f[1] <= 0 && f[0] > 0) {
