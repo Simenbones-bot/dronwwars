@@ -522,6 +522,55 @@ function verHtml(d) {
       : '';
   return `<div class="mod vers"><h3>Versjoner</h3>${vd ? `<p class="vd">${esc(vd)}</p>` : ''}<div class="scroll"><table><thead><tr><th>Versjon</th><th>Kamper</th><th>Seire</th><th title="Ødelagte mål per kamp">Mål/kamp</th><th title="Tapte droner per kamp">Tap/kamp</th><th title="Kroner tapt per ødelagt mål">Kr/mål</th></tr></thead><tbody>${rows}</tbody></table></div>${ny}</div>`;
 }
+/* Verkstedet som leketøy: dronen svever over matta. Jo mer motoren løfter i
+   forhold til vekten, jo høyere og lettere svever den. Tung last får den til å
+   henge lavt og vugge tregt. Uten motor står den på bakken. */
+function svev(m, st) {
+  if (!m.motor) return { lift: 0, per: 3, cls: ' ground', txt: 'Uten motor står den på bakken' };
+  const lift = Math.max(0, Math.min(1, (st.speed - 30) / 110)),
+    per = (3.8 - lift * 1.8).toFixed(1),
+    sub = isSub(m);
+  const txt = sub
+    ? lift < 0.25
+      ? 'Tung i vannet, går tregt'
+      : 'Glir rolig i vannet'
+    : lift < 0.25
+      ? 'Tung last, henger lavt'
+      : lift < 0.6
+        ? 'Svever stødig'
+        : 'Lett, svever høyt';
+  return { lift: lift.toFixed(2), per, cls: sub ? ' sea' : lift < 0.25 ? ' heavy' : '', txt };
+}
+/* Flygekort: hvor langt dronen kommer på ett batteri, målt mot veien fra egen
+   base til fiendens base. Samme tall som motoren bruker (fart og flytid). */
+const VEI = 830,
+  VEI_SJO = 1250;
+function flyKart(m, st) {
+  if (!m.motor || !m.frame) return '';
+  const sub = isSub(m),
+    vei = sub ? VEI_SJO : VEI,
+    fram = st.speed ? vei / st.speed : 1e9,
+    rekk = st.speed * st.end,
+    andel = rekk / vei,
+    hjem = m.weapon === 'bomb' || m.weapon === 'scout' || m.weapon === 'jam',
+    maal = sub ? 'havna til fienden' : 'fiendens base';
+  const x = (v) => (10 + Math.min(2, v) * 140).toFixed(1);
+  let txt;
+  if (andel < 1)
+    txt = `Batteriet tar slutt etter ${Math.round(andel * 100)} % av veien til ${maal}. ${m.link === 'fiber' ? 'Fiberdroner går uansett ikke helt fram.' : 'Den bør forsvare eller ta mål på din side.'}`;
+  else if (hjem && andel < 2)
+    txt = `Når ${maal} etter ${Math.round(fram)} s, men rekker ikke hjem igjen.`;
+  else
+    txt = `Når ${maal} etter ${Math.round(fram)} s og har ${Math.max(0, Math.round(st.end - fram))} s batteri igjen der.`;
+  return `<div class="flykart" aria-label="Flygekort"><svg viewBox="0 0 300 44" aria-hidden="true">
+<line x1="10" y1="22" x2="290" y2="22" class="vei"/>
+<line x1="10" y1="22" x2="${x(andel)}" y2="22" class="rekk${andel < 1 ? ' kort' : ''}"/>
+<circle cx="10" cy="22" r="5" class="egen"/><rect x="146" y="16" width="12" height="12" class="mal"/>
+${hjem ? '<circle cx="290" cy="22" r="4" class="hjem"/>' : ''}
+<text x="10" y="42">Din base</text><text x="152" y="42" text-anchor="middle">${sub ? 'Havna' : 'Fienden'}</text>${hjem ? '<text x="290" y="42" text-anchor="end">Hjem igjen</text>' : ''}
+<path d="M${x(andel)} 12v20" class="slutt"/></svg>
+<p><b>Fart ${st.speed}</b> · ${sub ? 'gangtid' : 'flytid'} ${st.end} s · rekkevidde ${andel >= 2 ? 'over 2' : (Math.floor(andel * 10) / 10).toString().replace('.', ',')} × veien</p><p class="muted">${txt}</p></div>`;
+}
 export function renderEditor() {
   if (S.sel >= S.designs.length) S.sel = 0;
   const d = S.designs[S.sel],
@@ -560,8 +609,9 @@ export function renderEditor() {
   <button class="ghost sm" data-act="undo" ${HIST.length ? '' : 'disabled'}>Angre</button>
   ${S.designs.length > 1 ? (delAsk === S.sel ? `<button class="ghost sm" data-act="del" style="color:var(--red);border-color:var(--red)">Bekreft sletting</button>` : `<button class="ghost sm" data-act="delask">Slett</button>`) : ''}</div>
  <div class="build"><div class="bl">`;
-  const fd = Math.max(2.4, Math.min(9, 320 / Math.max(1, st.speed))).toFixed(1);
-  h += `<div class="stage${FLY ? ' fly' : ''}" id="stage" style="--fd:${fd}s"><div class="mat" aria-hidden="true"></div><div class="dr" id="stdr">${droneSVG(d.m, 'var(--blue)', true, true)}</div><div class="tring" id="tring" hidden></div><div class="slotlbl" id="slotlbl" hidden></div>
+  const fd = Math.max(2.4, Math.min(9, 320 / Math.max(1, st.speed))).toFixed(1),
+    sv = svev(d.m, st);
+  h += `<div class="stage${FLY ? ' fly' : ''}${sv.cls}" id="stage" style="--fd:${fd}s;--lift:${sv.lift};--per:${sv.per}s">${FLY ? '' : `<span class="svtxt">${sv.txt}</span>`}<div class="mat" aria-hidden="true"></div><div class="dr" id="stdr">${droneSVG(d.m, 'var(--blue)', true, true)}</div><div class="tring" id="tring" hidden></div><div class="slotlbl" id="slotlbl" hidden></div>
   ${FLY ? `<span class="flyinfo">Fart ${st.speed} · ${sub ? 'gangtid' : 'flytid'} ${st.end} s</span>` : ''}<span class="tag">${part('frame', d.m.frame).n}${sub ? '' : ' skrog'} · festepunkter ${ads.length} av ${nsl}</span><button class="ghost sm flybtn" data-act="fly" aria-pressed="${FLY}">${FLY ? (sub ? 'Stopp' : 'Land') : sub ? 'Prøvekjør' : 'Prøvefly'}</button></div>
   <div class="price"><span><b>${fmt(st.cost)}</b> kr${dl(st.cost, cs ? cs.cost : 0, '', true)}${fl('cost', st.cost, false, true)}</span><span><b>${st.time}</b> t${dl(st.time, cs ? cs.time : 0, '', true)}${fl('time', st.time, false, true)}</span><span><b>${st.chips}</b> brikker${dl(st.chips, cs ? cs.chips : 0, '', true)}${fl('chips', st.chips, false, true)}</span></div>`;
   const bars = [
@@ -585,7 +635,7 @@ export function renderEditor() {
     (cs
       ? `<p class="muted" style="margin:4px 0 0;font-size:12px">Oransje strek viser ${esc(cd.name)}.</p>`
       : '') +
-    `</div></div><div class="br">`;
+    `</div>${flyKart(d.m, st)}</div><div class="br">`;
   // På havkart (kampanje 2) kan dronen bygges for lufta eller for under vann.
   if (isC2(S.op) || sub)
     h += `<div class="domain" role="group" aria-label="Hvor dronen skal gå"><button data-act="domain" data-v="air" aria-pressed="${!sub}">Luft</button><button data-act="domain" data-v="sea" aria-pressed="${sub}">Undervann</button></div>`;

@@ -1611,6 +1611,9 @@ body.dragging * {
   .statbox {
     order: 4;
   }
+  .flykart {
+    order: 4;
+  }
   .info {
     order: 5;
   }
@@ -3579,4 +3582,134 @@ body.dragging * {
   font: inherit;
   font-size: 14px;
   min-width: 0;
+}
+
+/* Verkstedet som leketøy: dronen svever, tung last henger lavt (fase 5). */
+.stage:not(.fly):not(.ground) .dr {
+  animation: sveve var(--per, 3s) ease-in-out infinite;
+}
+.stage .dr svg {
+  filter: drop-shadow(
+    calc(4px + 10px * var(--lift, 0.5)) calc(6px + 14px * var(--lift, 0.5)) 5px
+      color-mix(in srgb, #000 calc(34% - 14% * var(--lift, 0.5)), transparent)
+  );
+}
+.stage.ground .dr svg {
+  filter: drop-shadow(2px 3px 2px color-mix(in srgb, #000 40%, transparent));
+}
+.stage.ground .dr {
+  transform: scale(0.9);
+}
+@keyframes sveve {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(calc(0.9 + 0.07 * var(--lift, 0.5)));
+  }
+  50% {
+    transform: translate(calc(0.6% * var(--lift, 0.5)), calc(-1% - 2% * var(--lift, 0.5)))
+      scale(calc(0.92 + 0.08 * var(--lift, 0.5)));
+  }
+}
+.stage.heavy:not(.fly) .dr {
+  animation-name: henge;
+}
+@keyframes henge {
+  0%,
+  100% {
+    transform: scale(0.88) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(1.5%) scale(0.87) rotate(1.5deg);
+  }
+}
+.stage.sea:not(.fly) .dr {
+  animation-name: gli;
+}
+@keyframes gli {
+  0%,
+  100% {
+    transform: scale(0.9) rotate(-2deg);
+  }
+  50% {
+    transform: translateX(1.5%) scale(0.9) rotate(2deg);
+  }
+}
+.stage.armed .dr {
+  animation-play-state: paused;
+}
+#stage.snapped .dr {
+  animation: snapin 0.36s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.stage .svtxt {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  font-size: 12px;
+  color: var(--mute);
+}
+.flykart {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 12px 10px;
+  font-size: 13px;
+}
+.flykart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.flykart .vei {
+  stroke: var(--line);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.flykart .rekk {
+  stroke: var(--blue);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: all 0.4s;
+}
+.flykart .rekk.kort {
+  stroke: var(--warm);
+}
+.flykart .slutt {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.flykart .egen {
+  fill: var(--blue);
+}
+.flykart .mal {
+  fill: var(--red);
+}
+.flykart .hjem {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 2;
+}
+.flykart text {
+  font-size: 10px;
+  fill: var(--mute);
+}
+.flykart p {
+  margin: 4px 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage .dr {
+    animation: none !important;
+  }
+}
+
+/* Kampøyeblikk: kort zoom på store treff (fase 5). */
+.field canvas {
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.field canvas.zoom {
+  transform: scale(1.6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .field canvas.zoom {
+    transform: none;
+  }
 }
