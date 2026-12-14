@@ -153,11 +153,26 @@ export function droneShape(c, m, col, t, jam, ammo, wreck) {
     }
   }
   if (m.weapon === 'relay') {
+    // Mast med kule på toppen og to signalbuer, tydelig nok til å se på kartet
+    const ty = -hl - 3.2;
     c.strokeStyle = C.ink;
-    c.lineWidth = 0.4;
+    c.lineWidth = 0.75;
     c.beginPath();
     c.moveTo(0, -hl);
-    c.lineTo(0, -hl - 2.4);
+    c.lineTo(0, ty);
+    c.stroke();
+    c.lineWidth = 0.45;
+    c.beginPath();
+    c.arc(0, ty, 1.7, -0.75, 0.75);
+    c.stroke();
+    c.beginPath();
+    c.arc(0, ty, 1.7, Math.PI - 0.75, Math.PI + 0.75);
+    c.stroke();
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(0, ty, 0.85, 0, 6.29);
+    c.fill();
+    c.lineWidth = 0.3;
     c.stroke();
   }
   if (m.weapon === 'decoy') {
@@ -241,7 +256,8 @@ export function subShape(c, m, col, t) {
   }
 }
 function drawSub(u, col, t) {
-  const g = Math.max(1, 13 / (24 * K)),
+  // Ubåten er minst 20 skjermpunkter lang, så den ikke blir mindre enn merket.
+  const g = Math.max(1, 20 / (24 * K)),
     a = Math.atan2(u.vy, u.vx) + Math.PI / 2;
   // Kjølvann
   if (!u.parked) {
@@ -263,10 +279,11 @@ function drawSub(u, col, t) {
   ctx.scale(g, g);
   subShape(ctx, u.m, col, t + (u.ph || 0));
   ctx.restore();
+  // Fiendens merke er mindre på ubåter og sitter ved siden av skroget.
   if (u.side === 1) {
-    const r = 5 / K;
+    const r = 3.6 / K;
     ctx.save();
-    ctx.translate(u.x + 7 * g, u.y - 7 * g);
+    ctx.translate(u.x + 6 * g + r, u.y - 6 * g);
     ctx.rotate(Math.PI / 4);
     ctx.fillStyle = C.ink;
     ctx.strokeStyle = C.panel;

@@ -3521,8 +3521,21 @@ body.dragging * {
   .fmpanel .ghost {
     min-height: 44px;
   }
+  /* Fiendens base ligger midt øverst på det stående kartet. Merkelappene
+     stables derfor i venstre hjørne, så de ikke dekker basen. */
   .field.portrait .orderbar {
-    max-width: calc(100% - 116px);
+    left: 6px;
+    transform: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    max-width: 36%;
+  }
+  .field.portrait .orderbar span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0.92;
   }
 
   /* Kontrollpanelet under kartet: bare planen og krigsspillet før kampen. Fart,
